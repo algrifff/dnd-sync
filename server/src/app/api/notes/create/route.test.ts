@@ -134,4 +134,11 @@ describe('POST /api/notes/create with a Character kind', () => {
 
     expect(results).toEqual({ npc: 403, ally: 403, villain: 403, monster: 403, item: 403 });
   });
+
+  it('should reject the retired excalidraw kind with 400 and create nothing', async () => {
+    const res = await create('admin', 'excalidraw', 'Old drawing');
+
+    expect(res.status).toBe(400);
+    expect(getDb().query("SELECT COUNT(*) AS n FROM notes WHERE path LIKE '%Old drawing%'").get()).toEqual({ n: 0 });
+  });
 });

@@ -120,7 +120,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     details: { kind: requestedKind },
   });
 
-
   return json({ ok: true, path }, 201);
 }
 
