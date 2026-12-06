@@ -15,70 +15,7 @@ import { readSessionFromIncoming } from '@/lib/session';
 import { canEditDoc, isNonNoteDoc } from '@/lib/note-permissions';
 import { isHiddenFrom, visibilityFor, type Visibility } from '@/lib/notes';
 import { writeNoteState, deriveIndexesFor } from './derive';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 import { graphStateDocName, parseDocName, qualifiedDocName } from '@/lib/collab-doc-name';
-
-/** Per-connection bookkeeping so disconnect events can report a duration
- *  without hitting the DB. Entries are dropped in the onDisconnect hook.
- *  Stale entries would only accumulate on server crash — fine for a
- *  long-running process.
- *
- *  Keyed by `${socketId}::${documentName}`, NOT by socketId alone.
- *  Hocuspocus 3 multiplexes any number of documents over one socket
- *  (`ClientConnection` keeps a `documentConnections` map), and both
- *  `onAuthenticate` and `onDisconnect` fire once per document. Today
- *  every provider opens its own socket so socketId happened to be 1:1
- *  with a document — but the moment anything shares a
- *  `HocuspocusProviderWebsocket`, a socketId-only key would have the
- *  second document overwrite the first's entry, and the first
- *  disconnect would then report the wrong document and delete the
- *  survivor's row. */
-type ConnectionInfo = {
-  userId: string;
-  groupId: string;
-  /** BARE note path (no group prefix) — for analytics only. */
-  path: string;
-  connectedAt: number;
-  readOnly: boolean;
-};
-const connectionInfo = new Map<string, ConnectionInfo>();
-
-function connectionKey(socketId: string, documentName: string): string {
-  return `${socketId}::${documentName}`;
-}
-
-/** Throttle NOTE_EDITED events to once per note per 60s window so a
- *  typist doesn't spam PostHog with one event per debounced save. */
-const lastEditCapture = new Map<string, number>();
-const NOTE_EDIT_THROTTLE_MS = 60_000;
-
-/** Hard cap on `lastEditCapture`. Without one the map grows by a
- *  permanent entry per `group::path` ever edited and is never swept —
- *  unbounded for the life of the process. */
-const LAST_EDIT_CAPTURE_MAX = 5_000;
-
-/** True when a NOTE_EDITED capture is due for `key`, recording the
- *  decision. Keeps `lastEditCapture` bounded as a side effect.
- *
- *  The sweep cannot change behaviour: an entry older than the throttle
- *  window can only ever answer "allowed", which is exactly what a
- *  missing entry answers. The `clear()` fallback (>5000 distinct notes
- *  edited inside one 60s window — not a real workload) can cost at most
- *  one extra event per note, never a lost one. */
-function noteEditCaptureDue(key: string, now: number): boolean {
-  if (now - (lastEditCapture.get(key) ?? 0) < NOTE_EDIT_THROTTLE_MS) return false;
-
-  if (lastEditCapture.size >= LAST_EDIT_CAPTURE_MAX) {
-    for (const [k, ts] of lastEditCapture) {
-      if (now - ts >= NOTE_EDIT_THROTTLE_MS) lastEditCapture.delete(k);
-    }
-    if (lastEditCapture.size >= LAST_EDIT_CAPTURE_MAX) lastEditCapture.clear();
-  }
-
-  lastEditCapture.set(key, now);
-  return true;
-}
 
 type AuthContext = {
   userId: string;
@@ -205,14 +142,6 @@ export function storeNoteDocument(opts: {
     // that throws inside computeDerived) mean the client's edits are
     // not reaching disk.
     console.error(`[collab] store failed for ${context.groupId}:${path}:`, err);
-    void captureServer({
-      userId: context.userId,
-      groupId: context.groupId,
-      event: EVENTS.API_ERROR,
-      // Bare path: `groupId` is already a first-class field on the
-      // event, so the qualified name would only duplicate it.
-      properties: { route: 'collab.store', documentName: path },
-    });
     return;
   }
 
@@ -241,19 +170,6 @@ export function storeNoteDocument(opts: {
     }
   } catch (err) {
     console.error(`[collab] graphDirty signal failed for ${path}:`, err);
-  }
-
-  // Throttled note_edited capture — one event per note per minute so a
-  // fast typist doesn't flood PostHog. The key stays `group::path`:
-  // `path` is bare here, so it still needs the group to be unique
-  // across worlds that share a path.
-  if (noteEditCaptureDue(`${context.groupId}::${path}`, Date.now())) {
-    void captureServer({
-      userId: context.userId,
-      groupId: context.groupId,
-      event: EVENTS.NOTE_EDITED,
-      properties: { documentName: path, byte_size: state.byteLength },
-    });
   }
 }
 
@@ -287,10 +203,6 @@ export const collabServer: Hocuspocus =
       headers: { cookie: data.request.headers.cookie },
     });
     if (!session) {
-      void captureServer({
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        properties: { reason: 'no_session', documentName: data.documentName },
-      });
       throw new Error('Unauthorized');
     }
 
@@ -308,15 +220,6 @@ export const collabServer: Hocuspocus =
     // as long as one old tab lives.
     const parsed = parseDocName(data.documentName);
     if (!parsed || parsed.groupId !== session.currentGroupId) {
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        // Raw wire name here (not a bare path): when this fires it is
-        // either a stale client or a targeted attempt, and the prefix
-        // that was actually sent is the useful thing to see.
-        properties: { reason: 'group_mismatch', documentName: data.documentName },
-      });
       throw new Error('Unauthorized');
     }
     // Every check below runs on the BARE path. Nothing downstream reads
@@ -331,12 +234,6 @@ export const collabServer: Hocuspocus =
       ? null
       : hiddenReason(session.currentGroupId, path, visibilityFor(session.role));
     if (hidden) {
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        properties: { reason: hidden, documentName: path },
-      });
       throw new Error('Unauthorized');
     }
 
@@ -347,23 +244,7 @@ export const collabServer: Hocuspocus =
     const readOnly = !canEditDoc(path, session);
     if (readOnly) {
       data.connectionConfig.readOnly = true;
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_READONLY,
-        properties: { documentName: path, role: session.role },
-      });
     }
-
-    // Record per-connection info so the disconnect hook can compute
-    // duration. Keyed by socket AND document — see `connectionKey`.
-    connectionInfo.set(connectionKey(data.socketId, data.documentName), {
-      userId: session.userId,
-      groupId: session.currentGroupId,
-      path,
-      connectedAt: Date.now(),
-      readOnly,
-    });
 
     return {
       userId: session.userId,
@@ -372,43 +253,6 @@ export const collabServer: Hocuspocus =
       accentColor: session.accentColor,
       groupId: session.currentGroupId,
     };
-  },
-
-  async onConnect(data): Promise<void> {
-    const info = connectionInfo.get(connectionKey(data.socketId, data.documentName));
-    if (!info) return;
-    // `documents` is keyed by the qualified wire name — look up with
-    // `data.documentName`, report with the bare path.
-    const doc = collabServer.documents.get(data.documentName);
-    const peerCount = doc ? doc.getConnectionsCount() : 1;
-    void captureServer({
-      userId: info.userId,
-      groupId: info.groupId,
-      event: EVENTS.COLLAB_CONNECTED,
-      properties: {
-        documentName: info.path,
-        peer_count: peerCount,
-        is_ephemeral: isNonNoteDoc(info.path),
-      },
-    });
-  },
-
-  async onDisconnect(data): Promise<void> {
-    const key = connectionKey(data.socketId, data.documentName);
-    const info = connectionInfo.get(key);
-    connectionInfo.delete(key);
-    if (!info) return;
-    void captureServer({
-      userId: info.userId,
-      groupId: info.groupId,
-      event: EVENTS.COLLAB_DISCONNECTED,
-      properties: {
-        documentName: info.path,
-        duration_ms: Date.now() - info.connectedAt,
-        read_only: info.readOnly,
-        remaining_peers: data.clientsCount,
-      },
-    });
   },
 
   extensions: [
@@ -656,10 +500,6 @@ async function evictConnections(documentName: string): Promise<void> {
     collabServer.closeConnections(documentName);
   } catch (err) {
     console.warn('[collab] closeConnections failed:', err);
-    void captureServer({
-      event: EVENTS.API_ERROR,
-      properties: { route: 'collab.closeConnections', documentName },
-    });
   }
 }
 
@@ -778,10 +618,6 @@ async function discardDocumentAfterWrite(documentName: string): Promise<void> {
     `[collab] ${documentName} still loaded ${DRAIN_BUDGET_MS}ms after a server write; ` +
       'force-dropping the in-memory document (its unsaved edits are discarded)',
   );
-  void captureServer({
-    event: EVENTS.API_ERROR,
-    properties: { route: 'collab.forceDropAfterWrite', documentName },
-  });
   collabServer.documents.delete(documentName);
   for (const connection of stuck.getConnections()) {
     try {

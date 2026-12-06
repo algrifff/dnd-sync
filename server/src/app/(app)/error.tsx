@@ -1,19 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { trackError } from '@/lib/analytics/client';
-
 export default function AppError({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
   reset: () => void;
 }): React.ReactElement {
-  useEffect(() => {
-    trackError(error, { scope: 'app-route', digest: error.digest ?? null });
-  }, [error]);
-
   return (
     <div
       style={{

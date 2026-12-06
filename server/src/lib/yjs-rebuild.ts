@@ -45,8 +45,6 @@
 import * as Y from 'yjs';
 import { updateYFragment } from 'y-prosemirror';
 import type { Node as PmNode, MarkType, Schema } from 'prosemirror-model';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 
 // `createEmptyMeta` is an internal helper in y-prosemirror's
 // sync-plugin module and isn't re-exported from the package root —
@@ -91,10 +89,6 @@ export function rebuildYjsState(
         '[yjs-rebuild] unreadable existing state, rebuilding fresh:',
         err,
       );
-      void captureServer({
-        event: EVENTS.API_ERROR,
-        properties: { route: 'yjs-rebuild.applyUpdate', reason: String(err) },
-      });
     }
   }
 

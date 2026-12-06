@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import type { NextRequest } from 'next/server';
 import { requireSession } from '@/lib/session';
-import { apiErrorResponse } from '@/lib/analytics/api-error';
+import { apiErrorResponse } from '@/lib/api-error';
 import {
   DEFAULT_CANDIDATE_LIMIT,
   MAX_CANDIDATE_LIMIT,

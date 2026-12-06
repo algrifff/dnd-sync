@@ -11,7 +11,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Feather, Loader2, RefreshCw, ScrollText, Sparkles, X, type LucideIcon } from 'lucide-react';
 import type { WrapUpProposal } from '@/lib/wrap-up';
 import type { SimilarNote } from '@/lib/similar-names';
-import { EVENTS, track } from '@/lib/analytics/client';
 import { useModalA11y } from './dialog/useModalA11y';
 import { ReviewList, SuggestionsNotice } from './WrapUpRows';
 import { WrapUpDoneChips } from './WrapUpDoneChips';
@@ -142,7 +141,6 @@ export function WrapUpDialog({
       if (!res.ok) throw new Error(await errorText(res));
       await seal(outcomeFromApply(await res.json()));
     } catch (err) {
-      trackFailure(sessionPath, err);
       setError(err instanceof Error ? err.message : 'Could not apply the Wrap-up.');
       setBusy(false);
     }
@@ -156,7 +154,6 @@ export function WrapUpDialog({
       if (!res.ok) throw new Error(await errorText(res));
       await seal(null);
     } catch (err) {
-      trackFailure(sessionPath, err);
       setError(err instanceof Error ? err.message : 'Could not close the Session.');
       setBusy(false);
     }
@@ -379,13 +376,6 @@ function titlesWithSimilar(
 
 function hasReviewRows(proposal: WrapUpProposal): boolean {
   return proposal.mentions.length > 0 || proposal.relations.length > 0;
-}
-
-function trackFailure(sessionPath: string, err: unknown): void {
-  track(EVENTS.END_SESSION_FAILED, {
-    session_path: sessionPath,
-    reason: err instanceof Error ? err.message.slice(0, 120) : 'unknown',
-  });
 }
 
 async function isProposalChanged(res: Response): Promise<boolean> {

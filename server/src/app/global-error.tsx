@@ -1,19 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { trackError } from '@/lib/analytics/client';
-
 export default function GlobalError({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
   reset: () => void;
 }): React.ReactElement {
-  useEffect(() => {
-    trackError(error, { scope: 'global', digest: error.digest ?? null });
-  }, [error]);
-
   return (
     <html>
       <body
