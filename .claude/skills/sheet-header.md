@@ -74,8 +74,9 @@ These are non-negotiable — fail the review if violated:
    flag it.
 3. **Name guard**: every header's name `onCommit` must trim and skip empties.
    Missing guard = server rejects the whole batch with `invalid_sheet`.
-4. **Kind dispatch synchronicity**: changing legacy aliases in one of
-   `ai/tools.ts` / `sheet-header/util.ts` without the other is a bug.
+4. **Kind dispatch synchronicity**: legacy aliases live only in
+   `shared/src/schemas/kind.ts`. A second alias switch anywhere else
+   (including `sheet-header/util.ts`) is a bug.
 5. **No parchment-palette drift**: new colours must come from the CSS
    variables in `globals.css`. No raw hex outside the canonical set.
 6. **No prop-drilled accent colour**: inline editors read
@@ -97,8 +98,8 @@ export const FactionSheet = z.object({
 //    SHEETED_KINDS, and the legacy alias to KIND_ALIASES:
 guild: 'faction',
 
-// 3. util.ts#normalizeKind and ai/tools.ts read the shared table, so they
-//    need no edit. paths.ts#canonicalFolder needs a folder case; the
+// 3. util.ts#normalizeKind reads the shared table, so it needs no
+//    edit. paths.ts#canonicalFolder needs a folder case; the
 //    typechecker flags the missing return.
 
 // 4. FactionHeader.tsx
