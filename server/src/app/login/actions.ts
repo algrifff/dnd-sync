@@ -55,9 +55,6 @@ import {
   publicAppUrl,
   sendEmail,
 } from '@/lib/email';
-import { getPostHogClient } from '@/lib/posthog-server';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 
 export type LoginState = { error: string | null; next: string };
 
@@ -111,13 +108,6 @@ export async function loginAction(
     if (firstLockout) {
       console.warn(`[auth] web login rate-limited ${ip}`);
     }
-    void captureServer({
-      event: EVENTS.AUTH_LOGIN_FAILED,
-      properties: {
-        reason: user ? 'bad_password' : 'unknown_user',
-        rate_limited: firstLockout,
-      },
-    });
     return { error: GENERIC_ERROR, next };
   }
 
@@ -125,11 +115,6 @@ export async function loginAction(
   // clicks the emailed link. Admin-created accounts are back-filled on
   // insert and skip this gate.
   if (user.emailVerifiedAt == null) {
-    void captureServer({
-      userId: user.id,
-      event: EVENTS.AUTH_LOGIN_FAILED,
-      properties: { reason: 'email_unverified' },
-    });
     return {
       error:
         'Please verify your email before signing in. Check your inbox — or request a new link from the sign-up page.',
@@ -170,10 +155,6 @@ export async function loginAction(
     details: { rotated: Boolean(oldSid) },
   });
 
-  const posthog = await getPostHogClient();
-  posthog.identify({ distinctId: user.id, properties: { username: user.username } });
-  posthog.capture({ distinctId: user.id, event: 'user_logged_in', properties: { username: user.username, rotated_session: Boolean(oldSid) } });
-
   redirect(next);
 }
 
@@ -196,8 +177,6 @@ export async function logoutAction(): Promise<void> {
         groupId: session.currentGroupId,
         target: session.username,
       });
-      const posthog = await getPostHogClient();
-      posthog.capture({ distinctId: session.userId, event: 'user_logged_out', properties: { username: session.username } });
     }
   }
 
@@ -326,26 +305,6 @@ export async function signupAction(
     details: { email_hash: hashForAnalytics(user.email ?? '') },
   });
 
-  const posthog = await getPostHogClient();
-  posthog.identify({
-    distinctId: user.id,
-    properties: {
-      username: user.username,
-      email: user.email,
-      signup_method: 'email',
-    },
-  });
-  posthog.capture({
-    distinctId: user.id,
-    event: 'user_signed_up',
-    properties: { method: 'email' },
-  });
-  posthog.capture({
-    distinctId: user.id,
-    event: 'email_verification_sent',
-    properties: { resent: false },
-  });
-
   return { status: 'sent', email: user.email ?? '' };
 }
 
@@ -392,12 +351,6 @@ export async function resendVerificationAction(
       text: payload.text,
     });
 
-    const posthog = await getPostHogClient();
-    posthog.capture({
-      distinctId: user.id,
-      event: 'email_verification_sent',
-      properties: { resent: true },
-    });
   }
 
   return { status: 'sent' };
@@ -451,12 +404,6 @@ export async function requestPasswordResetAction(
       groupId: DEFAULT_GROUP_ID,
       target: user.username,
     });
-    const posthog = await getPostHogClient();
-    posthog.capture({
-      distinctId: user.id,
-      event: 'password_reset_requested',
-      properties: { email_hash: hashForAnalytics(user.email ?? '') },
-    });
   }
 
   pruneExpiredAuthTokens();
@@ -493,12 +440,6 @@ export async function resetPasswordAction(
   }
 
   await changePasswordByReset(consumed.userId, parsed.data.newPassword);
-
-  const posthog = await getPostHogClient();
-  posthog.capture({
-    distinctId: consumed.userId,
-    event: 'password_reset_completed',
-  });
 
   redirect('/login?reset=ok');
 }
@@ -553,9 +494,6 @@ export async function verifyEmailAction(
     groupId: DEFAULT_GROUP_ID,
     target: consumed.userId,
   });
-
-  const posthog = await getPostHogClient();
-  posthog.capture({ distinctId: consumed.userId, event: 'email_verified' });
 
   redirect('/home');
 }

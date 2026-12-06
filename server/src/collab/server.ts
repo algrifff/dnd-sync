@@ -15,51 +15,7 @@ import { readSessionFromIncoming } from '@/lib/session';
 import { canEditDoc, isNonNoteDoc } from '@/lib/note-permissions';
 import { isHiddenFrom, visibilityFor, type Visibility } from '@/lib/notes';
 import { writeNoteState, deriveIndexesFor } from './derive';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 import { graphStateDocName, parseDocName, qualifiedDocName } from '@/lib/collab-doc-name';
-
-/** Per-connection bookkeeping so disconnect events can report a duration
- *  without hitting the DB. Keyed by `${socketId}::${documentName}`, not
- *  socketId alone: Hocuspocus 3 multiplexes documents over one socket and
- *  fires onAuthenticate/onDisconnect once per document. */
-type ConnectionInfo = {
-  userId: string;
-  groupId: string;
-  /** BARE note path (no group prefix) — for analytics only. */
-  path: string;
-  connectedAt: number;
-  readOnly: boolean;
-};
-const connectionInfo = new Map<string, ConnectionInfo>();
-
-function connectionKey(socketId: string, documentName: string): string {
-  return `${socketId}::${documentName}`;
-}
-
-/** Throttle NOTE_EDITED events to once per note per 60s window. */
-const lastEditCapture = new Map<string, number>();
-const NOTE_EDIT_THROTTLE_MS = 60_000;
-
-/** Hard cap on `lastEditCapture` so it cannot grow without bound. */
-const LAST_EDIT_CAPTURE_MAX = 5_000;
-
-/** True when a NOTE_EDITED capture is due for `key`, recording the
- *  decision. Sweeping stale entries cannot change behaviour: an entry older
- *  than the window answers "allowed", exactly like a missing one. */
-function noteEditCaptureDue(key: string, now: number): boolean {
-  if (now - (lastEditCapture.get(key) ?? 0) < NOTE_EDIT_THROTTLE_MS) return false;
-
-  if (lastEditCapture.size >= LAST_EDIT_CAPTURE_MAX) {
-    for (const [k, ts] of lastEditCapture) {
-      if (now - ts >= NOTE_EDIT_THROTTLE_MS) lastEditCapture.delete(k);
-    }
-    if (lastEditCapture.size >= LAST_EDIT_CAPTURE_MAX) lastEditCapture.clear();
-  }
-
-  lastEditCapture.set(key, now);
-  return true;
-}
 
 type AuthContext = {
   userId: string;
@@ -152,13 +108,6 @@ export function storeNoteDocument(opts: {
     // Atomic failure: nothing was written, the in-memory doc is untouched and
     // the next debounce retries. Loud on purpose: edits are not reaching disk.
     console.error(`[collab] store failed for ${context.groupId}:${path}:`, err);
-    void captureServer({
-      userId: context.userId,
-      groupId: context.groupId,
-      event: EVENTS.API_ERROR,
-      // Bare path: groupId is already a field on the event.
-      properties: { route: 'collab.store', documentName: path },
-    });
     return;
   }
 
@@ -180,16 +129,6 @@ export function storeNoteDocument(opts: {
     }
   } catch (err) {
     console.error(`[collab] graphDirty signal failed for ${path}:`, err);
-  }
-
-  // Key keeps the group: `path` is bare and repeats across worlds.
-  if (noteEditCaptureDue(`${context.groupId}::${path}`, Date.now())) {
-    void captureServer({
-      userId: context.userId,
-      groupId: context.groupId,
-      event: EVENTS.NOTE_EDITED,
-      properties: { documentName: path, byte_size: state.byteLength },
-    });
   }
 }
 
@@ -214,10 +153,6 @@ export const collabServer: Hocuspocus =
       headers: { cookie: data.request.headers.cookie },
     });
     if (!session) {
-      void captureServer({
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        properties: { reason: 'no_session', documentName: data.documentName },
-      });
       throw new Error('Unauthorized');
     }
 
@@ -229,13 +164,6 @@ export const collabServer: Hocuspocus =
     // bare names would keep the collision reachable.
     const parsed = parseDocName(data.documentName);
     if (!parsed || parsed.groupId !== session.currentGroupId) {
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        // Raw wire name: the prefix actually sent is the useful signal.
-        properties: { reason: 'group_mismatch', documentName: data.documentName },
-      });
       throw new Error('Unauthorized');
     }
     // Below, `session.currentGroupId` is the group of record; use the bare path.
@@ -248,12 +176,6 @@ export const collabServer: Hocuspocus =
       ? null
       : hiddenReason(session.currentGroupId, path, visibilityFor(session.role));
     if (hidden) {
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_AUTH_REJECTED,
-        properties: { reason: hidden, documentName: path },
-      });
       throw new Error('Unauthorized');
     }
 
@@ -262,22 +184,7 @@ export const collabServer: Hocuspocus =
     const readOnly = !canEditDoc(path, session);
     if (readOnly) {
       data.connectionConfig.readOnly = true;
-      void captureServer({
-        userId: session.userId,
-        groupId: session.currentGroupId,
-        event: EVENTS.COLLAB_READONLY,
-        properties: { documentName: path, role: session.role },
-      });
     }
-
-    // Keyed by socket AND document (see `connectionKey`).
-    connectionInfo.set(connectionKey(data.socketId, data.documentName), {
-      userId: session.userId,
-      groupId: session.currentGroupId,
-      path,
-      connectedAt: Date.now(),
-      readOnly,
-    });
 
     return {
       userId: session.userId,
@@ -286,42 +193,6 @@ export const collabServer: Hocuspocus =
       accentColor: session.accentColor,
       groupId: session.currentGroupId,
     };
-  },
-
-  async onConnect(data): Promise<void> {
-    const info = connectionInfo.get(connectionKey(data.socketId, data.documentName));
-    if (!info) return;
-    // `documents` is keyed by the qualified wire name; report the bare path.
-    const doc = collabServer.documents.get(data.documentName);
-    const peerCount = doc ? doc.getConnectionsCount() : 1;
-    void captureServer({
-      userId: info.userId,
-      groupId: info.groupId,
-      event: EVENTS.COLLAB_CONNECTED,
-      properties: {
-        documentName: info.path,
-        peer_count: peerCount,
-        is_ephemeral: isNonNoteDoc(info.path),
-      },
-    });
-  },
-
-  async onDisconnect(data): Promise<void> {
-    const key = connectionKey(data.socketId, data.documentName);
-    const info = connectionInfo.get(key);
-    connectionInfo.delete(key);
-    if (!info) return;
-    void captureServer({
-      userId: info.userId,
-      groupId: info.groupId,
-      event: EVENTS.COLLAB_DISCONNECTED,
-      properties: {
-        documentName: info.path,
-        duration_ms: Date.now() - info.connectedAt,
-        read_only: info.readOnly,
-        remaining_peers: data.clientsCount,
-      },
-    });
   },
 
   extensions: [
@@ -481,10 +352,6 @@ async function evictConnections(documentName: string): Promise<void> {
     collabServer.closeConnections(documentName);
   } catch (err) {
     console.warn('[collab] closeConnections failed:', err);
-    void captureServer({
-      event: EVENTS.API_ERROR,
-      properties: { route: 'collab.closeConnections', documentName },
-    });
   }
 }
 
@@ -563,10 +430,6 @@ async function discardDocumentAfterWrite(documentName: string): Promise<void> {
     `[collab] ${documentName} still loaded ${DRAIN_BUDGET_MS}ms after a server write; ` +
       'force-dropping the in-memory document (its unsaved edits are discarded)',
   );
-  void captureServer({
-    event: EVENTS.API_ERROR,
-    properties: { route: 'collab.forceDropAfterWrite', documentName },
-  });
   collabServer.documents.delete(documentName);
   for (const connection of stuck.getConnections()) {
     try {

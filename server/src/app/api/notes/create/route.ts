@@ -12,8 +12,6 @@ import { createNote } from '@/lib/create-note';
 import { getDb } from '@/lib/db';
 import { hiddenNotesSql, isAllowedPath, visibilityFor } from '@/lib/notes';
 import { GM_MODE_COOKIE, isGmModeOn } from '@/lib/gm-mode';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,17 +120,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     details: { kind: requestedKind },
   });
 
-  void captureServer({
-    userId: session.userId,
-    groupId: session.currentGroupId,
-    event: EVENTS.NOTE_CREATED,
-    properties: {
-      kind: requestedKind,
-      path_depth: path.split('/').length,
-      top_level: path.split('/')[0],
-      via: 'ui',
-    },
-  });
 
   return json({ ok: true, path }, 201);
 }

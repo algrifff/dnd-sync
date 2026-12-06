@@ -5,7 +5,7 @@
 
 import type { NextRequest } from 'next/server';
 import { requireSession } from '@/lib/session';
-import { apiErrorResponse } from '@/lib/analytics/api-error';
+import { apiErrorResponse } from '@/lib/api-error';
 import { listPendingWrapUps } from '@/lib/wrap-up';
 
 export const dynamic = 'force-dynamic';

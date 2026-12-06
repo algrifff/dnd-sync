@@ -6,7 +6,7 @@
 import type { NextRequest } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { verifyCsrf } from '@/lib/csrf';
-import { apiErrorResponse } from '@/lib/analytics/api-error';
+import { apiErrorResponse } from '@/lib/api-error';
 import { dismissSuggestion } from '@/lib/character-suggestions';
 
 export const dynamic = 'force-dynamic';

@@ -115,18 +115,9 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
   // server's `canEditDoc`, which accepts the same body writes.
   const canWriteBody = canEdit || isSessionNote;
 
-  // Campaign slug for session end — from frontmatter.campaigns[0] or path
-  let sessionCampaignSlug: string | undefined;
   let sessionStatus: 'open' | 'closed' = 'open';
   let hasPendingWrapUp = false;
   if (isSessionNote) {
-    const camps = Array.isArray(frontmatter.campaigns)
-      ? frontmatter.campaigns
-      : [];
-    sessionCampaignSlug =
-      typeof camps[0] === 'string'
-        ? camps[0]
-        : /^Campaigns\/([^/]+)\//.exec(path)?.[1];
     sessionStatus = getSessionStatus(session.currentGroupId, path);
     hasPendingWrapUp = loadPendingWrapUp(session.currentGroupId, session.role, path) !== null;
   }
@@ -209,7 +200,6 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
                       csrfToken={session.csrfToken}
                       isAlreadyClosed={sessionStatus === 'closed'}
                       hasPendingWrapUp={hasPendingWrapUp}
-                      campaignSlug={sessionCampaignSlug}
                     />
                   )}
 

@@ -13,9 +13,7 @@ import type { NextRequest } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { verifyCsrf } from '@/lib/csrf';
 import { endSession } from '@/lib/wrap-up';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
-import { apiErrorResponse } from '@/lib/analytics/api-error';
+import { apiErrorResponse } from '@/lib/api-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,15 +46,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       return json({ error: 'not_a_session', reason: 'note is not a session kind' }, 400);
     }
 
-    void captureServer({
-      userId: session.userId,
-      groupId: session.currentGroupId,
-      event: EVENTS.SESSION_CLOSED,
-      properties: {
-        session_path: body.sessionPath,
-        campaign_slug: body.sessionPath.split('/')[1] ?? null,
-      },
-    });
 
     return json({ ok: true }, 200);
   } catch (err) {

@@ -9,8 +9,6 @@
 // /api/import/:id/answer.
 
 import { useEffect, useRef, useState } from 'react';
-import { EVENTS, track } from '@/lib/analytics/client';
-import posthog from '@/lib/posthog-web';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, Sparkles, Send } from 'lucide-react';
@@ -72,16 +70,6 @@ export function ImportJobPanel({
     ?.orchestration;
   const orchestrating = isOrchestratingStatus(liveJob.status);
   const orchestrationDone = liveJob.status === 'applied' && !!orch;
-
-  // Fire once per panel mount so the funnel shows how many users
-  // reach the review screen vs. abandon earlier in the pipeline.
-  useEffect(() => {
-    track(EVENTS.IMPORT_REVIEW_VIEWED, {
-      job_id: job.id,
-      status: job.status,
-      row_count: plan?.totals.noteCount ?? 0,
-    });
-  }, [job.id, job.status, plan]);
 
   useEffect(() => {
     if (!orchestrating) return;
@@ -146,7 +134,6 @@ export function ImportJobPanel({
         });
         return;
       }
-      posthog.capture('import_job_cancelled', { job_id: job.id, job_status: liveJob.status });
       router.refresh();
     } catch (err) {
       setFlash({
@@ -173,7 +160,6 @@ export function ImportJobPanel({
         setFlash({ kind: 'error', message: body.reason ?? body.error ?? `failed (${res.status})` });
         return;
       }
-      posthog.capture('import_smart_import_started', { job_id: job.id });
       // Fetch updated status to trigger polling.
       const statusRes = await fetch(`/api/import/${encodeURIComponent(job.id)}`);
       if (statusRes.ok) {

@@ -180,7 +180,6 @@ The AI SDK is used in exactly **2 server routes** (`/api/chat`, `/api/sessions/e
 | `buildSystemPrompt()` static + dynamic | `instructions.md` (static) + per-session context injection | dynamic-injection hook = **open question** |
 | `stepCountIs(8)` / `stepCountIs(20)` | built-in per-turn step checkpointing | step-budget config = **open question** |
 | `useChat()` + UI-message-stream | `useEveAgent()` hook | rewrites tool-bubble rendering |
-| `experimental_telemetry` → PostHog | OTel exporter | **not a PostHog drop-in** |
 | import `generateStructured()` | (leave as-is) | out of scope |
 
 ### §5 — Auth is the sharpest risk
@@ -200,7 +199,7 @@ Today authz is two mechanisms: omission from `getToolsForRole()`'s map, plus inl
 - **Deferred (own project):** port the import pipeline to Eve durable workflows + HITL — this is the genuinely compelling Eve win (it directly fixes H11), but it's separate from the chat migration.
 
 ### Open questions to resolve before Phase 2
-Per-session dynamic system-prompt injection hook · binding server-side auth context to `ctx.session` · step-budget configurability · Workflow SDK "world" on a shared SQLite volume (does local-disk world tolerate a network volume, or do you need Postgres just for Eve durability?) · `getDb()` (`bun:sqlite`) reachability from a Node-24 process in-process · whether `useEveAgent()` can render incremental tool-call UI equivalent to today's · keeping PostHog telemetry without an OTel→PostHog bridge.
+Per-session dynamic system-prompt injection hook · binding server-side auth context to `ctx.session` · step-budget configurability · Workflow SDK "world" on a shared SQLite volume (does local-disk world tolerate a network volume, or do you need Postgres just for Eve durability?) · `getDb()` (`bun:sqlite`) reachability from a Node-24 process in-process · whether `useEveAgent()` can render incremental tool-call UI equivalent to today's.
 
 ### What NOT to migrate
 The import pipeline (not on the AI SDK — migrating buys nothing now) · `/api/sessions/end` initially (non-streaming, low value early) · `orchestrator.ts` skill detection + `personalities.ts`/`pricing.ts`/`paths.ts` (no SDK coupling — *reuse*, don't migrate) · the custom `server.ts` (keep on Node 22; Eve lives out-of-process) · AI Gateway (use direct `@ai-sdk/openai`, no Vercel dependency).

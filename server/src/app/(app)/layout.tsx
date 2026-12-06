@@ -26,8 +26,6 @@ export default async function AppLayout({
       <WorldSwitchProvider
         csrfToken={session.csrfToken}
         activeWorldId={session.currentGroupId}
-        userId={session.userId}
-        username={session.username}
       >
         <WorldsSidebar
           csrfToken={session.csrfToken}

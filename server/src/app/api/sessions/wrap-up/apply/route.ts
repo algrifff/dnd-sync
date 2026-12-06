@@ -25,9 +25,7 @@ import { z } from 'zod';
 import type { NextRequest } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { verifyCsrf } from '@/lib/csrf';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
-import { apiErrorResponse } from '@/lib/analytics/api-error';
+import { apiErrorResponse } from '@/lib/api-error';
 import { applyWrapUp } from '@/lib/wrap-up';
 
 export const dynamic = 'force-dynamic';
@@ -83,17 +81,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     const { status: _applied, ...result } = outcome;
 
-    void captureServer({
-      userId,
-      groupId,
-      event: EVENTS.SESSION_CLOSED,
-      properties: {
-        session_path: body.sessionPath,
-        campaign_slug: body.sessionPath.split('/')[1] ?? null,
-        applied: result.applied.length,
-        created: result.applied.filter((a) => a.created).length,
-      },
-    });
 
     return json({ ok: true, ...result }, 200);
   } catch (err) {
