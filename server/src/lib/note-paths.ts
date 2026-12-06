@@ -121,6 +121,12 @@ export async function renameNotes(opts: {
         db.query('UPDATE notes SET path = ?, updated_at = ?, updated_by = ? WHERE group_id = ? AND path = ?')
           .run(m.to, now, userId, groupId, m.from);
         carryPath(groupId, m.from, m.to);
+        // A dragged position means nothing in another Adventure Log; the
+        // Session joins the new one at the bottom.
+        if (!folder && parentOf(m.from) !== parentOf(m.to)) {
+          db.query('UPDATE session_notes SET sort_order = NULL WHERE group_id = ? AND note_path = ?')
+            .run(groupId, m.to);
+        }
       }
       if (folder) carryFolder(groupId, folder);
       repointWrapUps(groupId, newPathOf);
@@ -467,4 +473,8 @@ function noteExists(groupId: string, path: string): boolean {
       .query<{ n: number }, [string, string]>('SELECT COUNT(*) AS n FROM notes WHERE group_id = ? AND path = ?')
       .get(groupId, path)?.n === 1
   );
+}
+
+function parentOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'));
 }
