@@ -2,6 +2,8 @@
 
 *Read-only audit. 2026-07-12. Method: 9 domain auditors (Sonnet) fanned across the repo; every critical/high finding adversarially re-checked by an independent Opus verifier against the code on disk; Eve researched live from the docs (past training cutoff). `bun run typecheck` passes cleanly on both workspaces.*
 
+*Historical snapshot: `lib/ai/tools.ts`, `import-apply.ts` and `import-analyse.ts` were removed in #133, so findings that cite them (C2, H11, M8) refer to code that no longer exists.*
+
 **Severity legend:** ✅ = independently verified against code (Opus refutation pass). ◻︎ = single-pass finding, credible but not independently re-verified — treat as "very likely" pending a quick confirm.
 
 ---

@@ -54,7 +54,7 @@ If namespaced tags are common, move step 5 up. If almost no World uses tags, dro
    - move/rename: `api/notes/move/route.ts`, `lib/move-folder.ts`, `api/notes/promote/route.ts`, and the `ai/tools.ts` move helpers (`UPDATE ... SET from_path/to_path`)
    - delete: `api/notes/[...path]/route.ts`, `api/campaigns/delete/route.ts`, `api/folders/delete/route.ts`
    - duplicate: `api/notes/duplicate/route.ts` (the copy gets no Relationships; say so in a comment)
-   - bulk rebuild: `lib/ingest.ts` and `lib/import-apply.ts` rewrite `note_links` wholesale; leave `note_relations` alone in both, since they are authored.
+   - bulk rebuild: `lib/write-note.ts` rewrites `note_links` wholesale; leave `note_relations` alone there, since they are authored.
    A moved path that would collide with an existing row must merge, not fail: use `UPDATE OR IGNORE` then delete the leftovers, as `move-rewrite.ts` does.
 5. Tests (real in-memory SQLite, no mocks): canonical pair for symmetric types; `addRelation` idempotent and writes the manual link; `listRelations` returns the inverse from the other end; a Relationship to a Secret Note is absent for a Player and present for a Co-GM; a Private Note is absent for a Co-GM; rename and delete carry or drop rows; a duplicate does not copy them.
 6. Docs: `CLAUDE.md` data-model table and migration count, `GLOSSARY.md` term, `ARCHITECTURE.md` table list.

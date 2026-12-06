@@ -3,7 +3,7 @@ import { slugify } from './slugify';
 
 // `slugify` is the canonical implementation now imported by every call
 // site that previously carried its own byte-identical copy (sessions,
-// characters, campaign-index, import-analyse, import-orchestrate,
+// characters, campaign-index, import-orchestrate,
 // sessions/create route, campaigns/delete route). These tests pin its
 // behavior so the consolidation can't silently drift.
 
