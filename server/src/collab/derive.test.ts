@@ -280,7 +280,7 @@ describe('storeNoteDocument — atomicity of the yjs_state + derive transaction 
     // and only the try/catch placement can contain it.
     //
     // Not a hypothetical shape: a note row whose `yjs_state` was written
-    // by a differently-shaped document (the Excalidraw canvas docs keep
+    // by a differently-shaped document (the retired Excalidraw canvas docs kept
     // their state under Y.Array/Y.Map keys) decodes into exactly this.
     //
     // DISCRIMINATION: moving `computeDerived` back outside the try in

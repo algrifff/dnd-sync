@@ -88,7 +88,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   // displaced viewer to a real, still-existing page (the containing
   // folder's index) instead of guessing at a path or always bouncing
   // to the dashboard. null when no ancestor has one (e.g. under
-  // Assets/Excalidraw) — the client falls back to the dashboard.
+  // Assets) — the client falls back to the dashboard.
   const parentFolder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
   const redirectTo = parentFolder
     ? findNearestIndexPath(session.currentGroupId, parentFolder)

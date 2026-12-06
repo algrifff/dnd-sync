@@ -114,7 +114,7 @@ export function syncMasterToNotes(userCharacterId: string): void {
           try {
             const schema = getPmSchema();
             // Seed from the existing state so other Y roots (drawing
-            // strokes, excalidraw layers) survive — see @/lib/yjs-rebuild.
+            // strokes, legacy excalidraw layers) survive — see @/lib/yjs-rebuild.
             // `|| undefined`: an empty name must not wipe the Y.Text
             // title — see the title contract documented in yjs-rebuild.ts.
             nextYjsState = rebuildYjsState(

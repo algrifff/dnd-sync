@@ -267,7 +267,7 @@ function parseDoc(json: string): PmDoc {
 }
 
 /** `loadNote()` leaves out the yjs_state blob; the rebuild seeds from
- *  it so other Y roots (drawing strokes, excalidraw layers) survive. */
+ *  it so other Y roots (drawing strokes, legacy excalidraw layers) survive. */
 function loadYjsState(groupId: string, path: string): Uint8Array | null {
   const row = getDb()
     .query<{ yjs_state: Uint8Array | null }, [string, string]>(

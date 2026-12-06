@@ -265,7 +265,7 @@ export async function deriveFolderIndex(
     const schema = getPmSchema();
     schema.nodeFromJSON(next); // throws on invalid shape
     // Seed from the existing state so other Y roots (drawing strokes,
-    // excalidraw layers) survive the rebuild — see @/lib/yjs-rebuild.
+    // legacy excalidraw layers) survive the rebuild — see @/lib/yjs-rebuild.
     // `|| undefined`: an empty title must not wipe the Y.Text title —
     // see the title contract documented in yjs-rebuild.ts.
     yjsState = rebuildYjsState(

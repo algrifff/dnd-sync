@@ -69,7 +69,7 @@ Key tables:
 |-------|---------|
 | `notes` | All content — path, ProseMirror JSON, Yjs state, frontmatter, `dm_only` + `gm_only` visibility flags |
 | `users` | Web app accounts — email, password_hash (Argon2), avatar |
-| `groups` | Worlds/campaigns — the multi-tenancy container |
+| `groups` | Worlds/campaigns — the multi-tenancy container. `features_json` (v43) is unused since Excalidraw was removed; left in place because migrations are append-only |
 | `group_members` | User ↔ group with role: `admin`, `editor`, `viewer`, plus the user's own worlds-rail `sort_order` (v54, NULL sorts last by name; written by `PUT /api/worlds/order`) |
 | `sessions` | HTTP-only session cookies + CSRF tokens |
 | `characters` | Derived index from note frontmatter — re-derived on every save |
