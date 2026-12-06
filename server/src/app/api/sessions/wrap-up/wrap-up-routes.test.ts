@@ -160,7 +160,7 @@ describe('POST /api/sessions/wrap-up', () => {
     const res = await submit(post(url(''), player, bad));
 
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'invalid_body', reason: 'mentions.0.historyEntry: String must contain at least 1 character(s)' });
+    expect(await res.json()).toEqual({ error: 'invalid_body', reason: 'mentions.0.historyEntry: Too small: expected string to have >=1 characters' });
   });
 
   it('answers 404 for a mention of a hidden Note exactly as for one that does not exist', async () => {

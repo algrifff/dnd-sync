@@ -34,7 +34,6 @@ import {
   Map as MapIcon,
   MapPin,
   Package,
-  PenTool,
   Plus,
   ScrollText,
   Shield,
@@ -72,8 +71,7 @@ type CreateKind =
   | 'location'
   | 'session'
   | 'monster'
-  | 'quest'
-  | 'excalidraw';
+  | 'quest';
 
 const NEW_ENTRY_OPTIONS: Array<{
   kind: CreateKind;
@@ -93,7 +91,6 @@ const NEW_ENTRY_OPTIONS: Array<{
   { kind: 'folder', label: 'Folder', icon: FolderPlus, placeholder: 'New folder' },
   { kind: 'campaign', label: 'New campaign', icon: Shield, placeholder: 'Campaign name' },
   { kind: 'pc', label: 'Player character', icon: Sword, placeholder: 'New PC' },
-  { kind: 'excalidraw', label: 'Drawing', icon: PenTool, placeholder: 'New drawing' },
 ];
 
 /** Returns the subset of CreateKinds appropriate for a given folder path,
@@ -135,9 +132,9 @@ function getContextualOptions(folderPath: string | undefined, isWorldOwner: bool
   if (/^Campaigns\/[^/]+\/Creatures(\/|$)/.test(folderPath))     return { kinds: ['monster', 'folder'], isUpload: false };
   if (/^Campaigns\/[^/]+\/Quests(\/|$)/.test(folderPath))        return { kinds: ['quest', 'folder'],   isUpload: false };
 
-  // Excalidraw section — drawings + sub-folders
+  // Retired Excalidraw section: the server rejects new paths under it,
+  // so offer nothing; its notes can still be moved out or deleted.
   if (folderPath === 'Excalidraw' || folderPath.startsWith('Excalidraw/')) {
-    return { kinds: ['excalidraw', 'folder'], isUpload: false };
   }
 
   // World Lore section
@@ -157,7 +154,6 @@ type FolderIconDef = { Icon: LucideIcon; color: string };
 
 function getFolderIcon(path: string): FolderIconDef | null {
   if (path === 'Assets') return { Icon: MapIcon, color: '#8B7355' };
-  if (path === 'Excalidraw') return { Icon: PenTool, color: '#6A7A8B' };
   if (path === 'Campaigns') return { Icon: Shield, color: '#5A7A6A' };
   if (path === 'World Lore') return { Icon: BookOpen, color: '#7B5A8B' };
   if (path === 'World Lore/World Info') return { Icon: Globe, color: '#4A7A8B' };

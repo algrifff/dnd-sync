@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { readSession } from '@/lib/session';
 import { getDb } from '@/lib/db';
-import { getInviteToken, getWorldFeatures } from '@/lib/groups';
+import { getInviteToken } from '@/lib/groups';
 import { listUsersInGroup } from '@/lib/users';
 import { ServerSettingsForm } from '@/app/admin/server/ServerSettingsForm';
 
@@ -44,8 +44,6 @@ export default async function WorldSettingsPage(): Promise<ReactElement> {
   const worldName = group?.name ?? 'Unknown';
   const inviteToken = getInviteToken(session.currentGroupId);
 
-  const features = getWorldFeatures(session.currentGroupId);
-
   const members = listUsersInGroup(session.currentGroupId)
     .filter((m) => m.id !== session.userId)
     .map((m) => ({ id: m.id, displayName: m.displayName, username: m.username }));
@@ -61,7 +59,6 @@ export default async function WorldSettingsPage(): Promise<ReactElement> {
       members={members}
       campaigns={campaigns}
       activeCampaignSlug={group?.active_campaign_slug ?? null}
-      features={features}
     />
   );
 }

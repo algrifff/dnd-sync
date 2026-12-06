@@ -172,7 +172,6 @@ const WORLD_PAGE_PREFIXES = [
   '/graph',
   '/graph-3d',
   '/assets',
-  '/excalidraw',
 ] as const;
 
 /** The page to remember for the current world, or null when the page is

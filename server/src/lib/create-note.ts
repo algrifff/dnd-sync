@@ -35,8 +35,8 @@ import { writeNote } from '@/lib/write-note';
 /** Kinds that carry a template-seeded Sheet. */
 const SHEETED: readonly NoteKind[] = ['character', 'person', 'creature', 'item', 'location', 'session'];
 
-/** Plain `page`, `excalidraw`, or any canonical Kind / legacy alias. */
-export type NewNoteKind = KindInput | 'page' | 'excalidraw';
+/** Plain `page` or any canonical Kind / legacy alias. */
+export type NewNoteKind = KindInput | 'page';
 
 /** Legacy aliases that carried a `role` before the shared kind table. */
 const ROLE_ALIASES: readonly string[] = ['pc', 'npc', 'ally', 'villain'];
@@ -57,7 +57,6 @@ export function seedFrontmatter(opts: {
 }): Record<string, unknown> {
   const { title } = opts;
   if (opts.kind === 'page') return {};
-  if (opts.kind === 'excalidraw') return { kind: 'excalidraw', sheet: { name: title } };
 
   const canonical = parseKind(opts.kind);
   if (!canonical) return {};

@@ -243,7 +243,7 @@ export const Ref = z.object({
   name: z.string().min(1),
   /** Field-level overrides merged on top of the canonical data. Opaque
    *  object by design — the consumer decides which keys it will honour. */
-  overrides: z.record(z.unknown()).optional(),
+  overrides: z.record(z.string(), z.unknown()).optional(),
 });
 export type Ref = z.infer<typeof Ref>;
 

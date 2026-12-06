@@ -9,7 +9,6 @@ Self-hosted TTRPG note-taking web app for players and GMs — real-time collabor
 - AI-assisted Markdown vault import (Smart Import: upload → AI orchestration → applied)
 - 3D knowledge graph (Sigma.js + Graphology) with hierarchical layout
 - Auto-managed campaign index (per-world TOC, bidirectional backlinks)
-- Per-world collaborative drawings (Excalidraw)
 
 ---
 
@@ -290,7 +289,6 @@ The Dockerfile is a single stage on `oven/bun:1.4.3`: install workspace deps, ru
 | Collaborative editing | Hocuspocus + Yjs |
 | Editor | Tiptap + ProseMirror |
 | Knowledge graph | Sigma.js (WebGL) + Graphology |
-| Drawings | Excalidraw |
 | AI | OpenAI via `lib/ai/openai.ts` for import (model from `OPENAI_MODEL`, default `gpt-5-mini`) |
 | Auth | Argon2 (passwords), custom Bearer tokens, HTTP-only session cookies |
 | Styling | Tailwind CSS 4, Lucide React |

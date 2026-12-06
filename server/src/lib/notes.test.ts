@@ -610,8 +610,8 @@ describe('findNearestIndexPath', () => {
     ).toBe('Campaigns/Foo/index.md');
   });
 
-  it('returns null when no ancestor has an index (e.g. Excalidraw)', () => {
-    expect(findNearestIndexPath(DEFAULT_GROUP_ID, 'Excalidraw')).toBeNull();
+  it('returns null when no ancestor has an index (e.g. Assets)', () => {
+    expect(findNearestIndexPath(DEFAULT_GROUP_ID, 'Assets')).toBeNull();
   });
 
   it('does not cross into a different group', () => {

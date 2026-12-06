@@ -15,7 +15,6 @@ The whole thing runs as a single Next.js process backed by SQLite — no externa
 │  Browser (Next.js client)                                  │
 │    Tiptap + ProseMirror editor                             │
 │    Sigma.js / Graphology 3D graph                          │
-│    Excalidraw drawings                                     │
 └────────────┬───────────────────┬───────────────────────────┘
              │ HTTPS (REST)      │ WSS  /collab?…
              │                   │
@@ -97,8 +96,6 @@ Web editing runs through a **Hocuspocus** server mounted at `/collab` on the sam
 
 Persistence: every connected document writes its `Y.encodeStateAsUpdate()` blob into `notes.yjs_state`. **The DB is the only backup of edit history** — losing it loses CRDT history.
 
-Excalidraw drawings ride on the same channel as part of the per-note frontmatter / scene payload.
-
 ## Auth
 
 Two independent layers:
@@ -141,7 +138,6 @@ upload .zip → import-parse → import-orchestrate
 | Validation              | Zod (all API boundaries)                            |
 | Real-time editing       | Hocuspocus + Yjs + Tiptap + ProseMirror            |
 | Knowledge graph         | Sigma.js (WebGL) + Graphology                       |
-| Drawings                | Excalidraw                                          |
 | AI                      | OpenAI via `lib/ai/openai.ts` (import pipeline)    |
 | Auth                    | Argon2 password hashes, custom session + Bearer     |
 | Styling                 | Tailwind CSS 4, Lucide icons                        |

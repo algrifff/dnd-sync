@@ -69,7 +69,7 @@ Key tables:
 |-------|---------|
 | `notes` | All content — path, ProseMirror JSON, Yjs state, frontmatter, `dm_only` + `gm_only` visibility flags |
 | `users` | Web app accounts — email, password_hash (Argon2), avatar |
-| `groups` | Worlds/campaigns — the multi-tenancy container |
+| `groups` | Worlds/campaigns — the multi-tenancy container. `features_json` (v43) is unused since Excalidraw was removed; left in place because migrations are append-only |
 | `group_members` | User ↔ group with role: `admin`, `editor`, `viewer`, plus the user's own worlds-rail `sort_order` (v54, NULL sorts last by name; written by `PUT /api/worlds/order`) |
 | `sessions` | HTTP-only session cookies + CSRF tokens |
 | `characters` | Derived index from note frontmatter — re-derived on every save |
@@ -181,8 +181,8 @@ the consent request's `scope` is honoured through `grantedScope`, a request
 naming none gets both, and `runTool` refuses a tool whose scope the grant
 lacks. The grant's scopes travel to tools as `McpContext.scopes`. The
 MCP server (`lib/mcp/server.ts`) is stateless Streamable HTTP with JSON
-responses; `GET`/`DELETE /api/mcp` are 405. The SDK bundles zod 4 while
-the app is on zod 3, hence the one cast at `registerTool`.
+responses; `GET`/`DELETE /api/mcp` are 405. The app and the SDK are both on zod 4,
+so `registerTool` takes the tool shapes directly.
 
 Verify live with `cd server && bun run scripts/mcp-smoke.ts [--base URL] [--user NAME] [--keep]`
 (mints a session straight into the server's SQLite, then drives the
