@@ -30,12 +30,15 @@ jobs:
       audit-ignore: GHSA-vfj7-8cjw-p6xm
 
   review:
-    uses: algrifff/argus/.github/workflows/agent-review.yml@56650e33376f56a61183d5c916356b74b0be71f2 # v1 + audit-ignore (argus#10)
+    # Pinned to argus#20: a review that runs out of turns posts its partial report instead of failing.
+    uses: algrifff/argus/.github/workflows/agent-review.yml@47e72b6531521b48a642246a6cfc7de386b4493c # v1 + partial reports (argus#20)
     permissions:
       contents: read
       pull-requests: write
     with:
       agents: security,adversarial,standards
+      # Briefs come from the same commit as the workflow above.
+      argus-ref: 47e72b6531521b48a642246a6cfc7de386b4493c
       app-client-id: ${{ vars.ARGUS_APP_CLIENT_ID }}
       bun-version: "1.4"
     secrets:
