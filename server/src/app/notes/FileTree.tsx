@@ -34,7 +34,6 @@ import {
   Map as MapIcon,
   MapPin,
   Package,
-  PenTool,
   Plus,
   ScrollText,
   Shield,
@@ -73,8 +72,7 @@ type CreateKind =
   | 'location'
   | 'session'
   | 'monster'
-  | 'quest'
-  | 'excalidraw';
+  | 'quest';
 
 const NEW_ENTRY_OPTIONS: Array<{
   kind: CreateKind;
@@ -95,7 +93,6 @@ const NEW_ENTRY_OPTIONS: Array<{
   { kind: 'campaign', label: 'New campaign', icon: Shield, placeholder: 'Campaign name' },
   { kind: 'pc', label: 'Player character', icon: Sword, placeholder: 'New PC' },
   { kind: 'ally', label: 'Ally', icon: UserRound, placeholder: 'New ally' },
-  { kind: 'excalidraw', label: 'Drawing', icon: PenTool, placeholder: 'New drawing' },
 ];
 
 /** Returns the subset of CreateKinds appropriate for a given folder path,
@@ -139,11 +136,6 @@ function getContextualOptions(folderPath: string | undefined, isWorldOwner: bool
   if (/^Campaigns\/[^/]+\/Creatures(\/|$)/.test(folderPath))     return { kinds: ['monster', 'folder'], isUpload: false, labelOverrides: {} };
   if (/^Campaigns\/[^/]+\/Quests(\/|$)/.test(folderPath))        return { kinds: ['quest', 'folder'],   isUpload: false, labelOverrides: {} };
 
-  // Excalidraw section — drawings + sub-folders
-  if (folderPath === 'Excalidraw' || folderPath.startsWith('Excalidraw/')) {
-    return { kinds: ['excalidraw', 'folder'], isUpload: false, labelOverrides: {} };
-  }
-
   // World Lore section
   if (folderPath === 'World Lore') {
     return { kinds: ['page', 'folder'], isUpload: false, labelOverrides: {} };
@@ -161,7 +153,6 @@ type FolderIconDef = { Icon: LucideIcon; color: string };
 
 function getFolderIcon(path: string): FolderIconDef | null {
   if (path === 'Assets') return { Icon: MapIcon, color: '#8B7355' };
-  if (path === 'Excalidraw') return { Icon: PenTool, color: '#6A7A8B' };
   if (path === 'Campaigns') return { Icon: Shield, color: '#5A7A6A' };
   if (path === 'World Lore') return { Icon: BookOpen, color: '#7B5A8B' };
   if (path === 'World Lore/World Info') return { Icon: Globe, color: '#4A7A8B' };

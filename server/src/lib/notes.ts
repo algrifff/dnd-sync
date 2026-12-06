@@ -10,7 +10,6 @@ export const TOP_LEVEL_ALLOWED: ReadonlySet<string> = new Set([
   'Campaigns',
   'World Lore',
   'Assets',
-  'Excalidraw',
 ]);
 
 // Matching control characters is the point of this regex.
@@ -284,7 +283,7 @@ export function isHiddenFrom(
  *  building `/notes/<first path segment>`, which 404s for anything
  *  under `Campaigns/<slug>/…` — there's no note at bare `Campaigns`).
  *  Returns null when no ancestor has an index — true for content
- *  directly under `Assets` or `Excalidraw`, which never get one (see
+ *  directly under `Assets`, which never gets one (see
  *  `index-notes.ts`) — so the caller falls back to the dashboard. */
 export function findNearestIndexPath(
   groupId: string,

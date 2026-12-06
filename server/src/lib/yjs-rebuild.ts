@@ -6,7 +6,7 @@
 // Y.Doc containing ONLY the `default` XmlFragment + a fresh `title`
 // Y.Text. A real note's Y.Doc also carries other roots — notably
 // `drawing-strokes-v3` (DrawingOverlay.tsx's live freehand annotation
-// layer) and `excalidraw-elements` / `excalidraw-appState` (canvas
+// layer) and legacy `excalidraw-elements` / `excalidraw-appState` (retired canvas
 // notes). Discarding the old doc and building a fresh one silently
 // drops all of that the moment any of these write paths touches a note
 // that has annotations on it.

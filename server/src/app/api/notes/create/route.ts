@@ -28,7 +28,7 @@ const Body = z.object({
    *  pre-seed frontmatter from the matching template so the sheet UI
    *  has defaults to render. "page" (or omitted) creates a plain note
    *  with no kind. */
-  kind: z.enum([...KIND_INPUTS, 'page', 'excalidraw']).optional(),
+  kind: z.enum([...KIND_INPUTS, 'page']).optional(),
 });
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -59,8 +59,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (
     session.role === 'viewer' &&
     requestedKind !== 'page' &&
-    (requestedKind === 'excalidraw' ||
-      (canonicalKind(requestedKind) !== 'quest' && canonicalKind(requestedKind) !== 'character'))
+    canonicalKind(requestedKind) !== 'quest' &&
+    canonicalKind(requestedKind) !== 'character'
   ) {
     return json({ error: 'forbidden', reason: 'players can create pages, quests or PCs only' }, 403);
   }

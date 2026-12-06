@@ -19,7 +19,6 @@ import { findUnlinkedMentions } from '@/lib/unlinked-mentions';
 import { lockedFolderTitleFor } from '@/lib/folder-rename';
 import { NoteMenu } from '../../../../notes/NoteMenu';
 import { NoteWorkspace } from '../../../../notes/NoteWorkspace';
-import { ExcalidrawCanvas } from '../../../../excalidraw/ExcalidrawCanvas';
 import { TagEditor } from '../../../../notes/TagEditor';
 import { NoteSidebar, extractOutline } from '../../../../notes/NoteSidebar';
 import type { MentionRow, RelationRow } from '../../../../notes/connections';
@@ -139,26 +138,6 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
     contentJson = { type: 'doc', content: [] };
   }
   const outline = extractOutline(contentJson);
-
-  if (noteKind === 'excalidraw') {
-    const scene =
-      frontmatter.scene && typeof frontmatter.scene === 'object'
-        ? (frontmatter.scene as {
-            elements: readonly unknown[];
-            appState?: Record<string, unknown>;
-            files?: Record<string, unknown>;
-          })
-        : null;
-    return (
-      <ExcalidrawCanvas
-        path={path}
-        groupId={session.currentGroupId}
-        csrfToken={session.csrfToken}
-        initialScene={scene}
-        canEdit={canEdit}
-      />
-    );
-  }
 
   return (
       <div

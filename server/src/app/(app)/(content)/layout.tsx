@@ -21,7 +21,6 @@ import { buildTree } from '@/lib/tree';
 import { GM_MODE_COOKIE, treeModeFor } from '@/lib/gm-mode';
 import { listNoteKinds } from '@/lib/characters';
 import { visibilityFor } from '@/lib/notes';
-import { getWorldFeatures } from '@/lib/groups';
 import { getDb } from '@/lib/db';
 import { AppHeader } from '../../AppHeader';
 import { NoteTabBar } from '../../NoteTabBar';
@@ -63,7 +62,6 @@ export default async function ContentLayout({
     ? buildTree(session.currentGroupId, { mode: 'gm', vis })
     : null;
   const kindMap = Object.fromEntries(listNoteKinds(session.currentGroupId, vis));
-  const features = getWorldFeatures(session.currentGroupId);
   const sidebarOpen = jar.get('compendium_sidebar_open')?.value !== 'false';
 
   const db = getDb();
@@ -87,7 +85,7 @@ export default async function ContentLayout({
   // drawer's only while open), but both render from this one element.
   const sidebarBody = (
     <>
-      <SidebarHeader role={session.role} features={features} />
+      <SidebarHeader role={session.role} />
       <NewSessionButton
         campaignSlug={activeCampaignSlug}
         csrfToken={session.csrfToken}
