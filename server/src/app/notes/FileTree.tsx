@@ -34,7 +34,6 @@ import {
   Map as MapIcon,
   MapPin,
   Package,
-  PenTool,
   Plus,
   ScrollText,
   Shield,
@@ -67,14 +66,12 @@ type CreateKind =
   | 'campaign'
   | 'pc'
   | 'npc'
-  | 'ally'
   | 'villain'
   | 'item'
   | 'location'
   | 'session'
   | 'monster'
-  | 'quest'
-  | 'excalidraw';
+  | 'quest';
 
 const NEW_ENTRY_OPTIONS: Array<{
   kind: CreateKind;
@@ -94,25 +91,22 @@ const NEW_ENTRY_OPTIONS: Array<{
   { kind: 'folder', label: 'Folder', icon: FolderPlus, placeholder: 'New folder' },
   { kind: 'campaign', label: 'New campaign', icon: Shield, placeholder: 'Campaign name' },
   { kind: 'pc', label: 'Player character', icon: Sword, placeholder: 'New PC' },
-  { kind: 'ally', label: 'Ally', icon: UserRound, placeholder: 'New ally' },
-  { kind: 'excalidraw', label: 'Drawing', icon: PenTool, placeholder: 'New drawing' },
 ];
 
 /** Returns the subset of CreateKinds appropriate for a given folder path,
- *  plus optional label overrides. 'upload' is a special marker for the
+ *  'upload' is a special marker for the
  *  Assets section, handled via file input rather than a note kind. */
 function getContextualOptions(folderPath: string | undefined, isWorldOwner: boolean): {
   kinds: CreateKind[];
   isUpload: boolean;
-  labelOverrides: Partial<Record<CreateKind, string>>;
 } {
   if (!folderPath) {
-    return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster'], isUpload: false, labelOverrides: {} };
+    return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster'], isUpload: false };
   }
 
   // Assets section — file upload only
   if (folderPath === 'Assets' || folderPath.startsWith('Assets/')) {
-    return { kinds: [], isUpload: true, labelOverrides: {} };
+    return { kinds: [], isUpload: true };
   }
 
   // Top-level Campaigns — only the world owner can spawn a new campaign.
@@ -120,40 +114,40 @@ function getContextualOptions(folderPath: string | undefined, isWorldOwner: bool
     return {
       kinds: isWorldOwner ? ['campaign'] : [],
       isUpload: false,
-      labelOverrides: {},
     };
   }
 
   // Campaign root (Campaigns/<slug>) — entity kinds only, no folder creation
   if (/^Campaigns\/[^/]+$/.test(folderPath)) {
-    return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster', 'quest'], isUpload: false, labelOverrides: {} };
+    return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster', 'quest'], isUpload: false };
   }
 
   // Per-campaign canonical sub-folders (and any depth within them)
-  if (/^Campaigns\/[^/]+\/Characters(\/|$)/.test(folderPath))    return { kinds: ['pc', 'folder'],      isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/People(\/|$)/.test(folderPath))        return { kinds: ['npc', 'folder'],     isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Enemies(\/|$)/.test(folderPath))       return { kinds: ['villain', 'folder'], isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Loot(\/|$)/.test(folderPath))          return { kinds: ['item', 'folder'],    isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Adventure Log(\/|$)/.test(folderPath)) return { kinds: ['session', 'folder'], isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Places(\/|$)/.test(folderPath))        return { kinds: ['location', 'folder'],isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Creatures(\/|$)/.test(folderPath))     return { kinds: ['monster', 'folder'], isUpload: false, labelOverrides: {} };
-  if (/^Campaigns\/[^/]+\/Quests(\/|$)/.test(folderPath))        return { kinds: ['quest', 'folder'],   isUpload: false, labelOverrides: {} };
+  if (/^Campaigns\/[^/]+\/Characters(\/|$)/.test(folderPath))    return { kinds: ['pc', 'folder'],      isUpload: false };
+  if (/^Campaigns\/[^/]+\/People(\/|$)/.test(folderPath))        return { kinds: ['npc', 'folder'],     isUpload: false };
+  if (/^Campaigns\/[^/]+\/Enemies(\/|$)/.test(folderPath))       return { kinds: ['villain', 'folder'], isUpload: false };
+  if (/^Campaigns\/[^/]+\/Loot(\/|$)/.test(folderPath))          return { kinds: ['item', 'folder'],    isUpload: false };
+  if (/^Campaigns\/[^/]+\/Adventure Log(\/|$)/.test(folderPath)) return { kinds: ['session', 'folder'], isUpload: false };
+  if (/^Campaigns\/[^/]+\/Places(\/|$)/.test(folderPath))        return { kinds: ['location', 'folder'],isUpload: false };
+  if (/^Campaigns\/[^/]+\/Creatures(\/|$)/.test(folderPath))     return { kinds: ['monster', 'folder'], isUpload: false };
+  if (/^Campaigns\/[^/]+\/Quests(\/|$)/.test(folderPath))        return { kinds: ['quest', 'folder'],   isUpload: false };
 
-  // Excalidraw section — drawings + sub-folders
+  // Retired Excalidraw section: the server rejects new paths under it,
+  // so offer nothing; its notes can still be moved out or deleted.
   if (folderPath === 'Excalidraw' || folderPath.startsWith('Excalidraw/')) {
-    return { kinds: ['excalidraw', 'folder'], isUpload: false, labelOverrides: {} };
+    return { kinds: [], isUpload: false };
   }
 
   // World Lore section
   if (folderPath === 'World Lore') {
-    return { kinds: ['page', 'folder'], isUpload: false, labelOverrides: {} };
+    return { kinds: ['page', 'folder'], isUpload: false };
   }
   if (folderPath === 'World Lore/World Info') {
-    return { kinds: ['page', 'folder'], isUpload: false, labelOverrides: {} };
+    return { kinds: ['page', 'folder'], isUpload: false };
   }
 
   // Default
-  return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster'], isUpload: false, labelOverrides: {} };
+  return { kinds: ['session', 'npc', 'villain', 'item', 'location', 'monster'], isUpload: false };
 }
 
 type LucideIcon = typeof Sword;
@@ -161,7 +155,6 @@ type FolderIconDef = { Icon: LucideIcon; color: string };
 
 function getFolderIcon(path: string): FolderIconDef | null {
   if (path === 'Assets') return { Icon: MapIcon, color: '#8B7355' };
-  if (path === 'Excalidraw') return { Icon: PenTool, color: '#6A7A8B' };
   if (path === 'Campaigns') return { Icon: Shield, color: '#5A7A6A' };
   if (path === 'World Lore') return { Icon: BookOpen, color: '#7B5A8B' };
   if (path === 'World Lore/World Info') return { Icon: Globe, color: '#4A7A8B' };
@@ -370,7 +363,7 @@ export function FileTree({
       // When creating an entity from the campaign root, auto-route to the
       // correct canonical subfolder so the note lands in the right place.
       const KIND_SUBFOLDER: Partial<Record<CreateKind, string>> = {
-        pc: 'Characters', npc: 'People', ally: 'People', villain: 'Enemies',
+        pc: 'Characters', npc: 'People', villain: 'Enemies',
         item: 'Loot', session: 'Adventure Log', location: 'Places', monster: 'Creatures',
         quest: 'Quests',
       };
@@ -1400,7 +1393,6 @@ const TreeRow = memo(function TreeRow({
               <NewEntryDropdown
                 onPick={(kind) => onStartCreate(item.path, kind)}
                 onUpload={(files) => onUpload(files, item.path)}
-                variant="compact"
                 folderName={item.name}
                 folderPath={item.path}
                 isWorldOwner={isWorldOwner}
@@ -1518,14 +1510,12 @@ const TreeRow = memo(function TreeRow({
 function NewEntryDropdown({
   onPick,
   onUpload,
-  variant,
   folderName,
   folderPath,
   isWorldOwner,
 }: {
   onPick: (kind: CreateKind) => void;
   onUpload?: (files: FileList) => void;
-  variant: 'wide' | 'compact';
   folderName?: string;
   folderPath?: string;
   isWorldOwner: boolean;
@@ -1535,7 +1525,7 @@ function NewEntryDropdown({
   const wrapRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { kinds, isUpload, labelOverrides } = getContextualOptions(folderPath, isWorldOwner);
+  const { kinds, isUpload } = getContextualOptions(folderPath, isWorldOwner);
 
   useEffect(() => {
     if (!open) return;
@@ -1585,14 +1575,9 @@ function NewEntryDropdown({
           }}
           title={folderName ? `Upload to ${folderName}` : 'Upload file'}
           aria-label={folderName ? `Upload to ${folderName}` : 'Upload file'}
-          className={
-            variant === 'wide'
-              ? 'flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1 text-left text-[var(--ink-soft)] transition hover:bg-[var(--candlelight)]/15 hover:text-[var(--ink)]'
-              : 'flex items-center gap-0.5 rounded-[4px] p-1 text-[var(--ink-soft)] transition hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]'
-          }
+          className="flex items-center gap-0.5 rounded-[4px] p-1 text-[var(--ink-soft)] transition hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]"
         >
           <Upload size={14} aria-hidden />
-          {variant === 'wide' && <span className="flex-1">Upload</span>}
         </button>
       </div>
     );
@@ -1621,14 +1606,9 @@ function NewEntryDropdown({
         aria-expanded={open}
         title={folderName ? `New in ${folderName}` : 'New entry'}
         aria-label={folderName ? `New in ${folderName}` : 'New entry'}
-        className={
-          variant === 'wide'
-            ? 'flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1 text-left text-[var(--ink-soft)] transition hover:bg-[var(--candlelight)]/15 hover:text-[var(--ink)]'
-            : 'flex items-center gap-0.5 rounded-[4px] p-1 text-[var(--ink-soft)] transition hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]'
-        }
+        className="flex items-center gap-0.5 rounded-[4px] p-1 text-[var(--ink-soft)] transition hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]"
       >
         <Plus size={14} aria-hidden />
-        {variant === 'wide' && <span className="flex-1">New</span>}
         {visibleOptions.length !== 1 && <ChevronDown size={12} aria-hidden className="opacity-70" />}
       </button>
       {open && (
@@ -1637,9 +1617,7 @@ function NewEntryDropdown({
         <div
           className={
             'absolute z-30 ' +
-            (dropUp
-              ? (variant === 'wide' ? 'left-0 bottom-full pb-1' : 'right-0 bottom-full pb-1')
-              : (variant === 'wide' ? 'left-0 top-full pt-1' : 'right-0 top-full pt-1'))
+            (dropUp ? 'right-0 bottom-full pb-1' : 'right-0 top-full pt-1')
           }
         >
           <ul
@@ -1659,7 +1637,7 @@ function NewEntryDropdown({
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-[var(--ink)] transition hover:bg-[var(--candlelight)]/15"
                 >
                   <Icon size={12} aria-hidden className="text-[var(--ink-soft)]" />
-                  <span>{labelOverrides[kind] ?? label}</span>
+                  <span>{label}</span>
                 </button>
               </li>
             ))}

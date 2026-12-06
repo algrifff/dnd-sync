@@ -15,7 +15,7 @@
 //      feature lands. Idempotent — subsequent boots are no-ops.
 
 import { getDb } from './db';
-import { writeNote, composeMarkdown } from './import-apply';
+import { writeNote, composeMarkdown } from './write-note';
 
 /** Canonical subfolders every campaign should expose in the sidebar — keep in
  *  sync with `CAMPAIGN_SUBFOLDERS` in import-orchestrate.ts. */

@@ -15,7 +15,6 @@ The whole thing runs as a single Next.js process backed by SQLite — no externa
 │  Browser (Next.js client)                                  │
 │    Tiptap + ProseMirror editor                             │
 │    Sigma.js / Graphology 3D graph                          │
-│    Excalidraw drawings                                     │
 └────────────┬───────────────────┬───────────────────────────┘
              │ HTTPS (REST)      │ WSS  /collab?…
              │                   │
@@ -57,7 +56,7 @@ Bun workspaces at the repo root.
 │       └── middleware.ts
 ├── shared/         # @compendium/shared — Zod schemas + protocol constants
 │   └── src/        # Consumed as TS source, no build step
-├── scripts/        # One-off utilities (vault dedupe, sheet migration, etc.)
+├── scripts/        # Tooling: gate.ts (memory-gated runner), reset-db.ts
 ├── package.json    # Workspaces: ["shared", "server"]
 └── railway.toml    # Points at server/Dockerfile
 ```
@@ -97,8 +96,6 @@ Web editing runs through a **Hocuspocus** server mounted at `/collab` on the sam
 
 Persistence: every connected document writes its `Y.encodeStateAsUpdate()` blob into `notes.yjs_state`. **The DB is the only backup of edit history** — losing it loses CRDT history.
 
-Excalidraw drawings ride on the same channel as part of the per-note frontmatter / scene payload.
-
 ## Auth
 
 Two independent layers:
@@ -116,10 +113,7 @@ Two independent layers:
 ## AI features
 
 There is no in-app AI chat; players reach Claude through an MCP
-connector built separately. The tool definitions in
-`server/src/lib/ai/tools.ts` (`campaign_list`, `entity_search`,
-`entity_create`, `entity_edit_sheet`, and the rest) are currently
-unreferenced outside their tests, kept for that connector to adopt.
+connector (`server/src/lib/mcp/tools.ts`).
 
 OpenAI is called directly through `server/src/lib/ai/openai.ts` for
 the import pipeline and PDF character-sheet import.
@@ -127,9 +121,9 @@ the import pipeline and PDF character-sheet import.
 **Import pipeline** — batch import of an existing Markdown vault:
 
 ```
-upload .zip → import-parse → import-analyse → user reviews plan → import-apply
-   (raw)       (structural)   (LLM classify +    (UI)              (commit to DB)
-                              entity extract)
+upload .zip → import-parse → import-orchestrate
+   (raw)       (structural)   (assets → campaign → entities → quality,
+                               asking the DM when something is ambiguous)
 ```
 
 ## Tech stack
@@ -144,7 +138,6 @@ upload .zip → import-parse → import-analyse → user reviews plan → import
 | Validation              | Zod (all API boundaries)                            |
 | Real-time editing       | Hocuspocus + Yjs + Tiptap + ProseMirror            |
 | Knowledge graph         | Sigma.js (WebGL) + Graphology                       |
-| Drawings                | Excalidraw                                          |
 | AI                      | OpenAI via `lib/ai/openai.ts` (import pipeline)    |
 | Auth                    | Argon2 password hashes, custom session + Bearer     |
 | Styling                 | Tailwind CSS 4, Lucide icons                        |

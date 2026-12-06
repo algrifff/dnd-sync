@@ -133,7 +133,6 @@ const NOTE_PATH_ROUTES: NotePathRoute[] = [
 /** Route files that take no path to an existing Note, and why. */
 const NO_NOTE_PATH: Record<string, string> = {
   'admin/login/route.ts': 'super-admin login',
-  'admin/vault/upload/route.ts': 'super-admin vault upload',
   'asset-tags/route.ts': 'asset id; covered by hidden-mutation-gates.test.ts',
   'assets/[id]/route.ts': 'asset id; covered by hidden-mutation-gates.test.ts',
   'assets/by-path/route.ts': 'asset vault path, gated with isAssetHiddenFrom',
@@ -142,13 +141,10 @@ const NO_NOTE_PATH: Record<string, string> = {
   'campaigns/delete/route.ts': 'campaign slug, admin only',
   'campaigns/reorder/route.ts': 'campaign slugs',
   'characters/route.ts': 'list; covered by hidden-note-reads.test.ts',
-  'dev/validate-sheet/route.ts': 'validates a sheet body, reads no Note',
   'folders/create/route.ts': 'creates a folder; hidden-content collision covered by hidden-mutation-gates.test.ts',
   'graph/route.ts': 'whole-world graph, filtered by GM mode (open question)',
   'health/route.ts': 'health check',
-  'import/[id]/analyse/route.ts': 'import job id',
   'import/[id]/answer/route.ts': 'import job id',
-  'import/[id]/apply/route.ts': 'import job id',
   'import/[id]/orchestrate/route.ts': 'import job id',
   'import/[id]/route.ts': 'import job id',
   'import/route.ts': 'import upload',

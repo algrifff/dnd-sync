@@ -76,55 +76,6 @@ export function deriveCreatureFromFrontmatter(opts: {
   );
 }
 
-export type CreatureListRow = {
-  notePath: string;
-  name: string;
-  type: string | null;
-  size: string | null;
-  cr: number | null;
-  ac: number | null;
-  hpMax: number | null;
-  compendiumId: string | null;
-  updatedAt: number;
-};
-
-export function listCreatures(groupId: string): CreatureListRow[] {
-  return getDb()
-    .query<
-      {
-        note_path: string;
-        name: string;
-        type: string | null;
-        size: string | null;
-        cr: number | null;
-        ac: number | null;
-        hp_max: number | null;
-        compendium_id: string | null;
-        updated_at: number;
-      },
-      [string]
-    >(
-      `SELECT note_path, name, type, size, cr, ac, hp_max, compendium_id, updated_at
-         FROM creatures
-        WHERE group_id = ?
-        ORDER BY name COLLATE NOCASE`,
-    )
-    .all(groupId)
-    .map((r) => ({
-      notePath: r.note_path,
-      name: r.name,
-      type: r.type,
-      size: r.size,
-      cr: r.cr,
-      ac: r.ac,
-      hpMax: r.hp_max,
-      compendiumId: r.compendium_id,
-      updatedAt: r.updated_at,
-    }));
-}
-
-// ── helpers ────────────────────────────────────────────────────────────
-
 function strOrNull(v: unknown): string | null {
   return typeof v === 'string' && v.trim().length > 0 ? v.trim() : null;
 }

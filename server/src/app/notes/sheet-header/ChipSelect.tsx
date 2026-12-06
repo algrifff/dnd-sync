@@ -1,6 +1,6 @@
 'use client';
 
-// Pill-shaped select. Renders like Pill but becomes a native <select>
+// Pill-shaped select. Renders as a pill but becomes a native <select>
 // on focus. Used for category/rarity/disposition/type/size.
 
 import { useEffect, useRef, useState } from 'react';

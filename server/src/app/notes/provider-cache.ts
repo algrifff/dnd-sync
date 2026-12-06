@@ -76,7 +76,7 @@ const IDLE_MS = 30_000;
  *  and the next local edit persists the now-stale in-memory doc,
  *  silently reverting whatever the server just wrote.
  *
- *  Every subscriber of `onDocumentReset` (NoteWorkspace, ExcalidrawCanvas)
+ *  Every subscriber of `onDocumentReset` (NoteWorkspace)
  *  must wait at least this long before calling `acquireProvider` again.
  *  Do NOT tune this down to "optimise" reconnect latency — it exists
  *  specifically to lose the race against the server's drain, not to win
@@ -134,7 +134,7 @@ function evict(qualifiedName: string): void {
     // event finishes dispatching) can't stop the second invocation
     // that's already mid-flight. Without this guard, the second call
     // would re-run the listener-notification loop and every
-    // `onDocumentReset` subscriber (NoteWorkspace, ExcalidrawCanvas)
+    // `onDocumentReset` subscriber (NoteWorkspace)
     // would re-clear its pending re-acquire timer and reschedule a
     // redundant one — currently harmless only because every subscriber
     // happens to guard with `clearTimeout` first, which is incidental,
@@ -202,9 +202,8 @@ function evict(qualifiedName: string): void {
  *  under a holder at any time (AI tools, imports, moves, visibility
  *  changes — see `closeDocumentForWrite`/`closeDocumentConnections` in
  *  `@/collab/server`); a component that doesn't subscribe is left
- *  holding a destroyed provider/ydoc with no way back. `NoteWorkspace`
- *  and `ExcalidrawCanvas` are both current subscribers — copy their
- *  pattern (drop the reference immediately, wait
+ *  holding a destroyed provider/ydoc with no way back. `NoteWorkspace` is the
+ *  current subscriber — copy its pattern (drop the reference immediately, wait
  *  `RESET_REACQUIRE_DELAY_MS`, then re-acquire) for any new consumer. */
 export function acquireProvider(
   groupId: string,

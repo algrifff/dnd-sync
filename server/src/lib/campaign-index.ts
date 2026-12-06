@@ -86,14 +86,6 @@ export function isUnderCampaign(folderPath: string): boolean {
   return UNDER_CAMPAIGN_RE.test(folderPath);
 }
 
-/** The `Campaigns/<slug>` segment for any path that lives under a
- *  campaign, or null otherwise. Kept for callsites that reason about
- *  campaign-scope (boot backfill, AI tools). */
-export function campaignFolderOfPath(path: string): string | null {
-  const m = /^(Campaigns\/[^/]+)/.exec(path);
-  return m ? m[1]! : null;
-}
-
 /** Immediate parent folder of a path, but only if that parent lives
  *  under `Campaigns/<slug>/`. Used by lifecycle hooks: when a note is
  *  written/moved/deleted at P, the index that needs refreshing is the
@@ -265,7 +257,7 @@ export async function deriveFolderIndex(
     const schema = getPmSchema();
     schema.nodeFromJSON(next); // throws on invalid shape
     // Seed from the existing state so other Y roots (drawing strokes,
-    // excalidraw layers) survive the rebuild — see @/lib/yjs-rebuild.
+    // legacy excalidraw layers) survive the rebuild — see @/lib/yjs-rebuild.
     // `|| undefined`: an empty title must not wipe the Y.Text title —
     // see the title contract documented in yjs-rebuild.ts.
     yjsState = rebuildYjsState(
@@ -383,10 +375,6 @@ export async function backfillCampaignIndexes(): Promise<void> {
   }
 }
 
-// ── Backwards-compat aliases (kept so older callsites keep compiling) ──
-
-export const deriveCampaignIndex = deriveFolderIndex;
-export const deriveCampaignIndexesFor = deriveFolderIndexesFor;
 
 // ── Folder discovery ──────────────────────────────────────────────────
 

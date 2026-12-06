@@ -58,16 +58,6 @@ export function isRenameableFolderIndex(indexPath: string): boolean {
   return getRenameableFolderForIndex(indexPath) !== null;
 }
 
-/** True when the path is the index.md of a canonical subfolder
- *  (Characters / People / Adventure Log / ...). The TitleEditor uses
- *  this to render the title as read-only with the locked folder name
- *  so users can't accidentally retitle a foundational folder. */
-export function isLockedFolderIndexTitle(indexPath: string): boolean {
-  const folderPath = folderForIndexPath(indexPath);
-  if (!folderPath) return false;
-  return isCanonicalSubfolder(folderPath);
-}
-
 /** Returns the display name to render in the title slot when the
  *  page is a folder index whose name must NOT be edited inline.
  *  Covers both canonical subfolders (Characters / People / ...) and

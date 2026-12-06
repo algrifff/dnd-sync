@@ -24,7 +24,7 @@ const DEFAULT_FOLDERS: readonly string[] = [
  *   - Per-campaign canonical sub-folders
  */
 export function isSystemFolder(path: string): boolean {
-  if (path === 'Campaigns' || path === 'World Lore' || path === 'Assets' || path === 'Excalidraw') return true;
+  if (path === 'Campaigns' || path === 'World Lore' || path === 'Assets') return true;
   if (/^Campaigns\/[^/]+$/.test(path)) return true;
   if (/^Campaigns\/[^/]+\/(Characters|People|Enemies|Loot|Adventure Log|Places|Creatures|Quests)$/.test(path)) return true;
   return /^World Lore\/World Info$/.test(path);

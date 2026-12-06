@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, ScrollText, X } from 'lucide-react';
 import { broadcastTreeChange } from '@/lib/tree-sync';
-import { EVENTS, track } from '@/lib/analytics/client';
 import { WrapUpDialog } from './WrapUpDialog';
 import { WrapUpDoneChips } from './WrapUpDoneChips';
 import { doneMessage, type WrapUpOutcome } from './wrap-up-review';
@@ -15,14 +14,12 @@ export function EndSessionButton({
   csrfToken,
   isAlreadyClosed,
   hasPendingWrapUp,
-  campaignSlug,
 }: {
   sessionPath: string;
   csrfToken: string;
   isAlreadyClosed: boolean;
   /** A proposal is waiting: the button invites review instead. */
   hasPendingWrapUp: boolean;
-  campaignSlug: string | undefined;
 }): React.JSX.Element {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -41,11 +38,6 @@ export function EndSessionButton({
   }, [wantsReview, hasPendingWrapUp]);
 
   function handleDone(outcome: WrapUpOutcome | null): void {
-    track(EVENTS.END_SESSION_CONFIRMED, {
-      session_path: sessionPath,
-      campaign_slug: campaignSlug ?? null,
-      was_already_closed: isAlreadyClosed,
-    });
     setOpen(false);
     setDone({ outcome });
     window.dispatchEvent(new Event(WRAP_UP_CHANGED_EVENT));
@@ -83,14 +75,7 @@ export function EndSessionButton({
     <>
       <button
         type="button"
-        onClick={() => {
-          track(EVENTS.END_SESSION_CLICKED, {
-            session_path: sessionPath,
-            campaign_slug: campaignSlug ?? null,
-            was_already_closed: isAlreadyClosed,
-          });
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
         className="mb-5 inline-flex items-center gap-2 rounded-[8px] bg-[var(--wine)] px-4 py-2 text-sm font-medium text-[var(--wu-on-wine)] shadow-[0_1px_0_rgb(var(--ink-rgb)/0.2)] transition hover:brightness-110 active:scale-[0.97]"
       >
         <ScrollText size={15} aria-hidden />

@@ -50,11 +50,3 @@ export function securityHeaders(): Record<string, string> {
     'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
   };
 }
-
-/** Attach the security headers to a Headers instance. Use from any
- *  Response building path that isn't a NextResponse. */
-export function applySecurityHeaders(headers: Headers): void {
-  for (const [name, value] of Object.entries(securityHeaders())) {
-    headers.set(name, value);
-  }
-}

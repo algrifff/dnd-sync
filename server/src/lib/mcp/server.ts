@@ -4,7 +4,6 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { MCP_TOOLS, runTool, type McpContext } from './tools';
 
 export const MCP_SERVER_INFO = { name: 'compendium', version: '1.0.0' } as const;
@@ -23,12 +22,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: tool.title,
         description: tool.description,
-        // The SDK ships its own zod 4 and types its shapes against it;
-        // the app is on zod 3. At runtime the SDK's zod-compat layer
-        // duck-types a v3 schema (`safeParse`, `.shape`), which the
-        // route test exercises end to end, so only the types need
-        // bridging here.
-        inputSchema: tool.input as unknown as ZodRawShapeCompat,
+        inputSchema: tool.input,
         annotations: { readOnlyHint: tool.readOnly ?? true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       },
       async (args: unknown) => {

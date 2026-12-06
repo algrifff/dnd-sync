@@ -6,7 +6,6 @@ import { buildTree } from '@/lib/tree';
 import { GM_MODE_COOKIE, treeModeFor } from '@/lib/gm-mode';
 import { listNoteKinds } from '@/lib/characters';
 import { visibilityFor } from '@/lib/notes';
-import { getWorldFeatures } from '@/lib/groups';
 import { AppHeader } from '../../AppHeader';
 import { NoteTabBar } from '../../NoteTabBar';
 import { SidebarHeader } from '../../SidebarHeader';
@@ -40,7 +39,6 @@ export default async function SettingsLayout({
     ? buildTree(session.currentGroupId, { mode: 'gm', vis })
     : null;
   const kindMap = Object.fromEntries(listNoteKinds(session.currentGroupId, vis));
-  const features = getWorldFeatures(session.currentGroupId);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -60,7 +58,7 @@ export default async function SettingsLayout({
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <aside className="hidden h-full w-[260px] shrink-0 flex-col bg-[var(--parchment-sunk)]/60 md:flex">
-          <SidebarHeader role={session.role} features={features} />
+          <SidebarHeader role={session.role} />
           {gmTree && (
             <FileTree
               tree={gmTree}

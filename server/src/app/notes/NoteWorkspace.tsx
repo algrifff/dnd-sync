@@ -29,11 +29,9 @@ import { normalizeKind } from './sheet-header/util';
 import type { NoteTemplate } from '@/lib/templates';
 
 export type CharacterProp = {
-  roleLabel: string;
   template: NoteTemplate;
   sheet: Record<string, unknown>;
   displayName: string;
-  portraitUrl: string | null;
   canWriteAll: boolean;
   /** Original frontmatter kind string (canonical or legacy) — used
    *  to pick the right SheetHeader variant. */

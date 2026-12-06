@@ -9,7 +9,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { getDb } from './db';
 import { hiddenAssetsSql, visibleNoteSql, type Visibility } from './notes';
@@ -216,72 +216,6 @@ export function storeAssetFromBuffer(
     originalName,
     reused: false,
   };
-}
-
-/** Atomically move a temp file into the asset store; returns StoredAsset.
- *  Used when uploads streamed to disk (so we never hold 100 MB in RAM). */
-export function storeAssetFromTempFile(
-  tempPath: string,
-  originalName: string,
-  sniffBuffer: Uint8Array,
-  hash: string,
-  size: number,
-  groupId: string,
-  uploadedBy: string | null,
-  opts: { gmOnly?: boolean } = {},
-): StoredAsset {
-  const mime = sniffMime(sniffBuffer, originalName);
-  if (!isSupportedMime(mime)) {
-    safelyRemove(tempPath);
-    throw new Error(`rejected asset ${originalName}: unsupported mime ${mime}`);
-  }
-
-  const gmOnly = opts.gmOnly ? 1 : 0;
-
-  const existing = getDb()
-    .query<AssetRow, [string, string]>(
-      'SELECT * FROM assets WHERE group_id = ? AND hash = ?',
-    )
-    .get(groupId, hash);
-  if (existing) {
-    safelyRemove(tempPath);
-    if (!opts.gmOnly && existing.gm_only) {
-      getDb()
-        .query('UPDATE assets SET gm_only = 0 WHERE id = ?')
-        .run(existing.id);
-    }
-    return {
-      id: existing.id,
-      hash: existing.hash,
-      mime: existing.mime,
-      size: existing.size,
-      originalName: existing.original_name,
-      reused: true,
-    };
-  }
-
-  const dest = assetPath(hash, mime);
-  if (existsSync(dest)) safelyRemove(tempPath);
-  else renameSync(tempPath, dest);
-
-  const id = randomUUID();
-  const now = Date.now();
-  getDb()
-    .query(
-      `INSERT INTO assets (id, group_id, hash, mime, size, original_name, uploaded_by, uploaded_at, gm_only)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(id, groupId, hash, mime, size, originalName, uploadedBy, now, gmOnly);
-
-  return { id, hash, mime, size, originalName, reused: false };
-}
-
-function safelyRemove(p: string): void {
-  try {
-    rmSync(p, { force: true });
-  } catch {
-    /* best-effort */
-  }
 }
 
 /** Look up by (group_id, id). Used by the /api/assets/[id] route. */

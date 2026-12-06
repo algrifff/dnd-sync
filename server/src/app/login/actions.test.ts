@@ -17,9 +17,6 @@ mock.module('next/navigation', () => ({
     throw new RedirectSignal();
   },
 }));
-mock.module('@/lib/posthog-server', () => ({
-  getPostHogClient: async () => ({ identify: () => {}, capture: () => {} }),
-}));
 
 const { loginAction } = await import('./actions');
 

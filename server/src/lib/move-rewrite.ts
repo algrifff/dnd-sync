@@ -7,7 +7,7 @@
 //
 // The yjs_state rewrite replaces the body's CRDT history for that note
 // (via updateYFragment's diff, not a raw doc swap) but preserves every
-// OTHER Y root — drawing-strokes-v3, excalidraw-* — by seeding from the
+// OTHER Y root — drawing-strokes-v3, legacy excalidraw-* — by seeding from the
 // existing state first (see @/lib/yjs-rebuild). That's acceptable for
 // the body itself: a path rename is a structural edit and live editors
 // are kicked first via closeDocumentConnections so they reconnect with
@@ -86,7 +86,7 @@ export function rewriteWikilinksForLinkers(
     const newMd = pmToMarkdown(pm);
 
     // Rebuild yjs_state, seeded from the existing state so every other
-    // Y root (drawing-strokes-v3, excalidraw-*) survives — see
+    // Y root (drawing-strokes-v3, legacy excalidraw-*) survives — see
     // @/lib/yjs-rebuild. The Y.Text('title') sidecar is restored from
     // the existing row to keep parity. `|| undefined`: an empty title
     // must not wipe the Y.Text title — see the title contract

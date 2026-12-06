@@ -280,7 +280,7 @@ describe('storeNoteDocument — atomicity of the yjs_state + derive transaction 
     // and only the try/catch placement can contain it.
     //
     // Not a hypothetical shape: a note row whose `yjs_state` was written
-    // by a differently-shaped document (the Excalidraw canvas docs keep
+    // by a differently-shaped document (the retired Excalidraw canvas docs kept
     // their state under Y.Array/Y.Map keys) decodes into exactly this.
     //
     // DISCRIMINATION: moving `computeDerived` back outside the try in
@@ -366,8 +366,8 @@ describe('storeNoteDocument — atomicity of the yjs_state + derive transaction 
 //                      halves, and the one that actually wrote fell
 //                      through to a flush that clobbered its own write.
 //   NEW-3 TTL        — expiry was the flag's only leak guard, so it had
-//                      to be short (30s) — shorter than import-apply's
-//                      own window, which contains an LLM merge call.
+//                      to be short (30s) — shorter than a long
+//                      write window such as an LLM call.
 //
 // OBSERVABLE. With no real WebSocket in the loop, "destructive vs
 // flush" is read off Hocuspocus's own debouncer: a pending
@@ -594,7 +594,7 @@ describe('closeDocumentConnections — server-write token protocol', () => {
   });
 
   it('should not let an unrelated eviction consume an in-flight operation\'s token (NEW-2)', async () => {
-    // Arrange — op A (entity_edit_content) takes its token and starts
+    // Arrange — op A (a server-side content write) takes its token and starts
     // computing the new document.
     const tokenA = await closeDocumentForWrite(GROUP, PROTO_PATH);
 
@@ -659,8 +659,8 @@ describe('closeDocumentConnections — server-write token protocol', () => {
   });
 
   it('should still honour a token after a window longer than the old 30s TTL (NEW-3)', async () => {
-    // Arrange — import-apply arms, then awaits `runMerge()`, an LLM
-    // call that routinely runs longer than the old expiry.
+    // Arrange — a writer arms, then awaits a slow call (e.g. an LLM)
+    // that routinely runs longer than the old expiry.
     const token = await closeDocumentForWrite(GROUP, PROTO_PATH);
 
     const realNow = Date.now;

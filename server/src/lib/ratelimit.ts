@@ -111,10 +111,6 @@ export function createWindowLimiter(max: number, windowMs: number, now: () => nu
   };
 }
 
-// Existing WS-auth bucket. Kept at the same 30 / 5 min as before so the
-// plugin's burst-reconnect behaviour doesn't regress.
-export const wsAuthLimiter = createLimiter(30, 5 * 60_000);
-
 // Web-app login bucket. Tighter because humans retry the form slowly;
 // 10 fails in 5 minutes is still plenty of headroom for a typo spree.
 export const webLoginLimiter = createLimiter(10, 5 * 60_000);
@@ -151,20 +147,6 @@ export const verifyResendLimiter = createLimiter(3, 60 * 60_000);
 // ADMIN_TOKEN case — tight enough to kill unlimited brute force, loose
 // enough that a real operator mistyping a saved token isn't locked out.
 export const adminLoginLimiter = createLimiter(10, 5 * 60_000);
-
-// ── Backwards-compatible shims for the WS upgrade handler ──────────────
-
-export function checkAuthAttempt(ip: string, isLocalhost: boolean): RateLimitDecision {
-  return wsAuthLimiter.check(ip, isLocalhost);
-}
-
-export function recordAuthFailure(ip: string, isLocalhost: boolean): boolean {
-  return wsAuthLimiter.recordFailure(ip, isLocalhost);
-}
-
-export function recordAuthSuccess(ip: string): void {
-  wsAuthLimiter.recordSuccess(ip);
-}
 
 // OAuth token endpoint for the MCP connector. Keyed per IP; every
 // rejected exchange (bad code, bad verifier, dead refresh token) counts.

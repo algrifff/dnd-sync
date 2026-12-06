@@ -128,10 +128,17 @@ describe('POST /api/notes/create with a Character kind', () => {
 
   it('should refuse a player creating anything but a page, quest or their own Character', async () => {
     const results: Record<string, number> = {};
-    for (const kind of ['npc', 'ally', 'villain', 'monster', 'excalidraw', 'item']) {
+    for (const kind of ['npc', 'ally', 'villain', 'monster', 'item']) {
       results[kind] = (await create('viewer', kind, `Viewer ${kind}`)).status;
     }
 
-    expect(results).toEqual({ npc: 403, ally: 403, villain: 403, monster: 403, excalidraw: 403, item: 403 });
+    expect(results).toEqual({ npc: 403, ally: 403, villain: 403, monster: 403, item: 403 });
+  });
+
+  it('should reject the retired excalidraw kind with 400 and create nothing', async () => {
+    const res = await create('admin', 'excalidraw', 'Old drawing');
+
+    expect(res.status).toBe(400);
+    expect(getDb().query("SELECT COUNT(*) AS n FROM notes WHERE path LIKE '%Old drawing%'").get()).toEqual({ n: 0 });
   });
 });

@@ -19,7 +19,6 @@ import { findUnlinkedMentions } from '@/lib/unlinked-mentions';
 import { lockedFolderTitleFor } from '@/lib/folder-rename';
 import { NoteMenu } from '../../../../notes/NoteMenu';
 import { NoteWorkspace } from '../../../../notes/NoteWorkspace';
-import { ExcalidrawCanvas } from '../../../../excalidraw/ExcalidrawCanvas';
 import { TagEditor } from '../../../../notes/TagEditor';
 import { NoteSidebar, extractOutline } from '../../../../notes/NoteSidebar';
 import type { MentionRow, RelationRow } from '../../../../notes/connections';
@@ -116,18 +115,9 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
   // server's `canEditDoc`, which accepts the same body writes.
   const canWriteBody = canEdit || isSessionNote;
 
-  // Campaign slug for session end — from frontmatter.campaigns[0] or path
-  let sessionCampaignSlug: string | undefined;
   let sessionStatus: 'open' | 'closed' = 'open';
   let hasPendingWrapUp = false;
   if (isSessionNote) {
-    const camps = Array.isArray(frontmatter.campaigns)
-      ? frontmatter.campaigns
-      : [];
-    sessionCampaignSlug =
-      typeof camps[0] === 'string'
-        ? camps[0]
-        : /^Campaigns\/([^/]+)\//.exec(path)?.[1];
     sessionStatus = getSessionStatus(session.currentGroupId, path);
     hasPendingWrapUp = loadPendingWrapUp(session.currentGroupId, session.role, path) !== null;
   }
@@ -139,26 +129,6 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
     contentJson = { type: 'doc', content: [] };
   }
   const outline = extractOutline(contentJson);
-
-  if (noteKind === 'excalidraw') {
-    const scene =
-      frontmatter.scene && typeof frontmatter.scene === 'object'
-        ? (frontmatter.scene as {
-            elements: readonly unknown[];
-            appState?: Record<string, unknown>;
-            files?: Record<string, unknown>;
-          })
-        : null;
-    return (
-      <ExcalidrawCanvas
-        path={path}
-        groupId={session.currentGroupId}
-        csrfToken={session.csrfToken}
-        initialScene={scene}
-        canEdit={canEdit}
-      />
-    );
-  }
 
   return (
       <div
@@ -230,7 +200,6 @@ export default async function NotePage({ params }: Ctx): Promise<ReactElement> {
                       csrfToken={session.csrfToken}
                       isAlreadyClosed={sessionStatus === 'closed'}
                       hasPendingWrapUp={hasPendingWrapUp}
-                      campaignSlug={sessionCampaignSlug}
                     />
                   )}
 
@@ -330,11 +299,6 @@ function resolveCharacterView(args: {
 
   const displayName = strOr(sheet.name) ?? filenameDisplayName(args.path);
 
-  const portraitVault = strOr(fm.portrait);
-  const portraitUrl = portraitVault
-    ? `/api/assets/by-path?path=${encodeURIComponent(portraitVault)}`
-    : null;
-
   const isOwner =
     templateKind === 'pc' &&
     typeof fm.player === 'string' &&
@@ -346,11 +310,9 @@ function resolveCharacterView(args: {
     isOwner;
 
   return {
-    roleLabel: ROLE_LABELS[templateKind],
     template,
     sheet,
     displayName,
-    portraitUrl,
     canWriteAll,
     rawKind: typeof fm.kind === 'string' ? fm.kind : undefined,
   };
@@ -390,26 +352,10 @@ function filenameDisplayName(notePath: string): string {
   return (notePath.split('/').pop() ?? notePath).replace(/\.(md|canvas)$/i, '');
 }
 
-const ROLE_LABELS: Record<TemplateKind, string> = {
-  character: 'Character',
-  person: 'Person',
-  creature: 'Creature',
-  session: 'Session',
-  item: 'Item',
-  location: 'Location',
-  pc: 'Player character',
-  npc: 'NPC',
-  ally: 'Ally',
-  villain: 'Villain',
-  monster: 'Monster',
-};
-
 export type CharacterView = {
-  roleLabel: string;
   template: NoteTemplate;
   sheet: Record<string, unknown>;
   displayName: string;
-  portraitUrl: string | null;
   canWriteAll: boolean;
   rawKind: string | undefined;
 };

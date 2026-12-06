@@ -6,10 +6,9 @@ Self-hosted TTRPG note-taking web app for players and GMs — real-time collabor
 
 - Real-time collaborative notes (Yjs + Hocuspocus, ProseMirror state)
 - Character sheets with inline-editable headers (per-kind: character / person / creature / item / location)
-- AI-assisted Markdown vault import (upload → analyse → review → apply)
+- AI-assisted Markdown vault import (Smart Import: upload → AI orchestration → applied)
 - 3D knowledge graph (Sigma.js + Graphology) with hierarchical layout
 - Auto-managed campaign index (per-world TOC, bidirectional backlinks)
-- Per-world collaborative drawings (Excalidraw)
 
 ---
 
@@ -196,14 +195,12 @@ Bun workspaces: `shared` and `server`. The `scripts/` folder holds one-off utili
 │       │   ├── notes.ts    # Note CRUD, backlink derivation, FTS sync
 │       │   ├── campaign-index.ts
 │       │   ├── graph.ts
-│       │   ├── import-*.ts # Parse / analyse / apply pipeline
-│       │   └── ai/         # OpenAI client, import skills, tools (unreferenced until the MCP connector)
+│       │   ├── import-*.ts # Parse + Smart Import orchestration
+│       │   └── ai/         # OpenAI client, import skills
 │       ├── collab/         # Hocuspocus server (web rich-text collab)
 │       └── middleware.ts
 │
 └── scripts/                # One-off utilities (not a workspace)
-    ├── dedupe-vault.ts
-    ├── migrate-character-sheets.ts
     └── reset-db.ts
 ```
 
@@ -292,7 +289,6 @@ The Dockerfile is a single stage on `oven/bun:1.4.3`: install workspace deps, ru
 | Collaborative editing | Hocuspocus + Yjs |
 | Editor | Tiptap + ProseMirror |
 | Knowledge graph | Sigma.js (WebGL) + Graphology |
-| Drawings | Excalidraw |
 | AI | OpenAI via `lib/ai/openai.ts` for import (model from `OPENAI_MODEL`, default `gpt-5-mini`) |
 | Auth | Argon2 (passwords), custom Bearer tokens, HTTP-only session cookies |
 | Styling | Tailwind CSS 4, Lucide React |
@@ -394,6 +390,6 @@ All routes live under `/api/`. ~70 endpoints; grouped:
 | Connections | `POST`/`DELETE /api/notes/relations` (a Relationship, or `relation: 'link'` for a plain link) |
 | MCP connector | `POST /api/mcp`, `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /api/oauth/register`, `POST /api/oauth/authorize`, `POST /api/oauth/token`, `POST /api/oauth/revoke`, `DELETE /api/oauth/grants/[id]` |
 | Graph | `GET /api/graph`, `GET /api/graph/neighborhood/[...path]` |
-| Import (AI) | `POST /api/import`, `POST /api/import/[id]/analyse`, `POST /api/import/[id]/apply`, `POST /api/import/[id]/orchestrate` |
+| Import (AI) | `POST /api/import`, `POST /api/import/[id]/orchestrate`, `POST /api/import/[id]/answer` |
 | UI state | `POST /api/ui/gm-mode` |
-| Admin | `POST /api/admin/login`, `POST /api/admin/vault/upload` |
+| Admin | `POST /api/admin/login` |

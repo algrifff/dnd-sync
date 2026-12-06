@@ -74,66 +74,6 @@ export function deriveItemFromFrontmatter(opts: {
   );
 }
 
-export type ItemListRow = {
-  notePath: string;
-  name: string;
-  category: string | null;
-  rarity: string | null;
-  attunement: boolean;
-  weight: number | null;
-  costGp: number | null;
-  compendiumId: string | null;
-  updatedAt: number;
-};
-
-export function listItems(
-  groupId: string,
-  filter?: { category?: string },
-): ItemListRow[] {
-  const db = getDb();
-  const wheres = ['group_id = ?'];
-  const args: string[] = [groupId];
-  if (filter?.category) {
-    wheres.push('category = ?');
-    args.push(filter.category);
-  }
-  return db
-    .query<
-      {
-        note_path: string;
-        name: string;
-        category: string | null;
-        rarity: string | null;
-        attunement: number;
-        weight: number | null;
-        cost_gp: number | null;
-        compendium_id: string | null;
-        updated_at: number;
-      },
-      string[]
-    >(
-      `SELECT note_path, name, category, rarity, attunement,
-              weight, cost_gp, compendium_id, updated_at
-         FROM items
-        WHERE ${wheres.join(' AND ')}
-        ORDER BY name COLLATE NOCASE`,
-    )
-    .all(...args)
-    .map((r) => ({
-      notePath: r.note_path,
-      name: r.name,
-      category: r.category,
-      rarity: r.rarity,
-      attunement: !!r.attunement,
-      weight: r.weight,
-      costGp: r.cost_gp,
-      compendiumId: r.compendium_id,
-      updatedAt: r.updated_at,
-    }));
-}
-
-// ── helpers ────────────────────────────────────────────────────────────
-
 function strOrNull(v: unknown): string | null {
   return typeof v === 'string' && v.trim().length > 0 ? v.trim() : null;
 }

@@ -71,8 +71,8 @@ endpoint, preserve these invariants:
   clients on its own; Hocuspocus has nothing to broadcast. Live mirroring
   for a human editor's own PATCH is covered by the awareness `sheetEdit`
   field the client already sends (`usePatchSheet.ts`). For a
-  server-originated writer with no client in the loop (AI tools calling
-  `entity_edit_sheet` / `inventory_add`), call
+  server-originated writer with no client in the loop (e.g. a Wrap-up
+  apply or an import), call
   `signalSheetChanged(path)` from `@/collab/server` after the write —
   it bumps a `rev` key in the note doc's `sheetMeta` Y.Map, which
   broadcasts to open clients without triggering a `store()` (server

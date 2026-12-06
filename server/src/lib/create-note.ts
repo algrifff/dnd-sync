@@ -1,7 +1,7 @@
 // Create one Note from the app: canonical Kind, Sheet seeded from the
 // template, the insert, and the derived indexes. Used by
 // `POST /api/notes/create`, `POST /api/sessions/create`, Wrap-up apply
-// (`lib/wrap-up.ts`) and the `entity_create` AI tool. Other paths still
+// (`lib/wrap-up.ts`). Other paths still
 // write Notes themselves: Smart Import and the manual import apply,
 // folder indexes (`index-notes.ts`), ingest, and the duplicate, promote
 // and campaign-join routes.
@@ -30,13 +30,13 @@ import { getPmSchema } from '@/lib/pm-schema';
 import { getTemplate, type TemplateKind } from '@/lib/templates';
 import { deriveAllIndexes } from '@/lib/derive-indexes';
 import { deriveFolderIndex, parentFolderUnderCampaign } from '@/lib/campaign-index';
-import { writeNote } from '@/lib/import-apply';
+import { writeNote } from '@/lib/write-note';
 
 /** Kinds that carry a template-seeded Sheet. */
 const SHEETED: readonly NoteKind[] = ['character', 'person', 'creature', 'item', 'location', 'session'];
 
-/** Plain `page`, `excalidraw`, or any canonical Kind / legacy alias. */
-export type NewNoteKind = KindInput | 'page' | 'excalidraw';
+/** Plain `page` or any canonical Kind / legacy alias. */
+export type NewNoteKind = KindInput | 'page';
 
 /** Legacy aliases that carried a `role` before the shared kind table. */
 const ROLE_ALIASES: readonly string[] = ['pc', 'npc', 'ally', 'villain'];
@@ -57,7 +57,6 @@ export function seedFrontmatter(opts: {
 }): Record<string, unknown> {
   const { title } = opts;
   if (opts.kind === 'page') return {};
-  if (opts.kind === 'excalidraw') return { kind: 'excalidraw', sheet: { name: title } };
 
   const canonical = parseKind(opts.kind);
   if (!canonical) return {};

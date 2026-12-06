@@ -18,8 +18,6 @@ import {
   parentFolderUnderCampaign,
 } from '@/lib/campaign-index';
 import { hiddenNotesSql, isAllowedPath, visibilityFor } from '@/lib/notes';
-import { captureServer } from '@/lib/analytics/capture';
-import { EVENTS } from '@/lib/analytics/events';
 
 export const dynamic = 'force-dynamic';
 
@@ -171,18 +169,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     target: path,
   });
 
-  void captureServer({
-    userId: session.userId,
-    groupId: session.currentGroupId,
-    event: EVENTS.FOLDER_CREATED,
-    properties: {
-      parent,
-      name: cleanName,
-      depth: parent ? parent.split('/').length + 1 : 1,
-      is_campaign_root: parent === 'Campaigns',
-      is_world_lore_root: path === 'World Lore',
-    },
-  });
 
   return json({ ok: true, path }, 201);
 }
@@ -197,12 +183,6 @@ function rejectFolder(
   body: Record<string, unknown>,
   status: number,
 ): Response {
-  void captureServer({
-    userId: session.userId,
-    groupId: session.currentGroupId,
-    event: EVENTS.FOLDER_CREATE_REJECTED,
-    properties: { parent, reason, status },
-  });
   return json(body, status);
 }
 
