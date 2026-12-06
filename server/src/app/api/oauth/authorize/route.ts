@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 const Body = z.object({
   decision: z.enum(['approve', 'deny']),
   group_id: z.string().min(1).max(128).optional(),
-  query: z.record(z.string()),
+  query: z.record(z.string(), z.string()),
 });
 
 export async function POST(req: NextRequest): Promise<Response> {

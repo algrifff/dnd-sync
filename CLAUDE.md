@@ -208,8 +208,8 @@ the consent request's `scope` is honoured through `grantedScope`, a request
 naming none gets both, and `runTool` refuses a tool whose scope the grant
 lacks. The grant's scopes travel to tools as `McpContext.scopes`. The
 MCP server (`lib/mcp/server.ts`) is stateless Streamable HTTP with JSON
-responses; `GET`/`DELETE /api/mcp` are 405. The SDK bundles zod 4 while
-the app is on zod 3, hence the one cast at `registerTool`.
+responses; `GET`/`DELETE /api/mcp` are 405. The app and the SDK are both on zod 4,
+so `registerTool` takes the tool shapes directly.
 
 Verify live with `cd server && bun run scripts/mcp-smoke.ts [--base URL] [--user NAME] [--keep]`
 (mints a session straight into the server's SQLite, then drives the

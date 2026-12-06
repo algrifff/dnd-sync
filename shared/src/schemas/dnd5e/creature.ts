@@ -79,10 +79,10 @@ export const CreatureSheet = z
       cha: 10,
     }),
     saving_throws: z
-      .record(AbilityKey, z.object({ modifier: z.number().int() }))
+      .partialRecord(AbilityKey, z.object({ modifier: z.number().int() }))
       .default({}),
     skills: z
-      .record(SkillKey, z.object({ modifier: z.number().int() }))
+      .partialRecord(SkillKey, z.object({ modifier: z.number().int() }))
       .default({}),
     armor_class: z
       .object({

@@ -84,7 +84,7 @@ export const InventoryEntry = z.object({
   attuned: z.boolean().default(false),
   /** Per-character tweaks to the canonical item (renaming, extra notes,
    *  different charges, etc.). Merged over the compendium item at render. */
-  overrides: z.record(z.unknown()).optional(),
+  overrides: z.record(z.string(), z.unknown()).optional(),
 });
 export type InventoryEntry = z.infer<typeof InventoryEntry>;
 
@@ -149,8 +149,8 @@ export const CharacterSheet = z
 
     // core stats
     ability_scores: AbilityScores.optional(),
-    saving_throws: z.record(AbilityKey, SavingThrowEntry).default({}),
-    skills: z.record(SkillKey, SkillEntry).default({}),
+    saving_throws: z.partialRecord(AbilityKey, SavingThrowEntry).default({}),
+    skills: z.partialRecord(SkillKey, SkillEntry).default({}),
     proficiency_bonus: z.number().int().min(2).max(6).default(2),
     armor_class: z
       .object({

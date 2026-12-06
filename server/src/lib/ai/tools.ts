@@ -221,7 +221,7 @@ const CreateSchema = z.object({
     .describe(
       'Registered campaign slug (see campaign_list). Required for campaign-scoped kinds. Omit only for lore or for notes under World Lore.',
     ),
-  sheet: z.record(z.unknown()).optional().describe('Frontmatter sheet fields to pre-fill'),
+  sheet: z.record(z.string(), z.unknown()).optional().describe('Frontmatter sheet fields to pre-fill'),
   body: z
     .string()
     .optional()
@@ -234,7 +234,7 @@ const CreateSchema = z.object({
 const EditSheetSchema = z.object({
   path: z.string().min(1).max(512).describe('Full note path'),
   updates: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .describe(
       'Field key→value pairs to merge into the sheet. Values may be strings, numbers, booleans, arrays, nested objects, or null to delete a field.',
     ),
