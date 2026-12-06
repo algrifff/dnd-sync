@@ -135,6 +135,7 @@ function getContextualOptions(folderPath: string | undefined, isWorldOwner: bool
   // Retired Excalidraw section: the server rejects new paths under it,
   // so offer nothing; its notes can still be moved out or deleted.
   if (folderPath === 'Excalidraw' || folderPath.startsWith('Excalidraw/')) {
+    return { kinds: [], isUpload: false };
   }
 
   // World Lore section
