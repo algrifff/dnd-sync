@@ -11,7 +11,6 @@ import { clearAllData, createUser, DEFAULT_GROUP_ID as groupId } from '@/lib/use
 import { buildSessionCookies, createSession } from '@/lib/session';
 import { moveFolder } from '@/lib/move-folder';
 import { visibilityFor } from '@/lib/notes';
-import { createTools } from '@/lib/ai/tools';
 import { persistDerived } from '@/collab/derive';
 import { POST as moveRoute } from '@/app/api/notes/move/route';
 import { POST as promoteRoute } from '@/app/api/notes/promote/route';
@@ -296,30 +295,6 @@ describe('renaming or moving a Note', () => {
 
     expect(moved.ok).toBe(true);
     expect(read(GUILD)).toEqual(['has_member Campaigns/Ashfall/Folk/volo.md']);
-  });
-
-  it('carries them when the AI moves the Note', async () => {
-    relate(VOLO, 'member_of', GUILD);
-    const tools = createTools({ groupId, userId: ownerId, role: 'dm', sessionRole: 'admin', gmNamespace: true });
-
-    const result = await tools.entity_move.execute!({ from: VOLO, to: NEW_VOLO }, { toolCallId: 't1', messages: [] });
-
-    expect((result as { ok: boolean }).ok).toBe(true);
-    expect(read(GUILD)).toEqual([`has_member ${NEW_VOLO}`]);
-  });
-
-  it('carries them when the AI changes the Note kind and so its folder', async () => {
-    relate(VOLO, 'member_of', GUILD);
-    const tools = createTools({ groupId, userId: ownerId, role: 'dm', sessionRole: 'admin', gmNamespace: true });
-
-    const result = (await tools.entity_change_kind.execute!(
-      { path: VOLO, newKind: 'creature' },
-      { toolCallId: 't1', messages: [] },
-    )) as { ok: boolean; path: string };
-
-    expect(result.ok).toBe(true);
-    expect(result.path).not.toBe(VOLO);
-    expect(read(GUILD)).toEqual([`has_member ${result.path}`]);
   });
 
   it('carries them when a Private Note is revealed by moving it', async () => {

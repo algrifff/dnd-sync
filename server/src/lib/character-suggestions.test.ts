@@ -11,7 +11,6 @@ import { createUser, DEFAULT_GROUP_ID as groupId } from '@/lib/users';
 import { buildSessionCookies, createSession } from '@/lib/session';
 import { moveFolder } from '@/lib/move-folder';
 import { visibilityFor } from '@/lib/notes';
-import { createTools } from '@/lib/ai/tools';
 import { POST as moveRoute } from '@/app/api/notes/move/route';
 import * as noteEdits from '@/lib/note-edits';
 import type { PmNode } from '@/lib/md-to-pm';
@@ -449,16 +448,6 @@ describe('moving a Character or Session', () => {
 
     expect(moved.ok).toBe(true);
     expect(mineFor(karaPlayer).map((s) => s.characterPath)).toEqual(['Campaigns/Ashfall/Heroes/kara.md']);
-  });
-
-  it('keeps the Suggestion when the AI renames the Character Note', async () => {
-    await wrapUp([suggestion('s1', KARA)]);
-    const tools = createTools({ groupId, userId: ownerId, role: 'dm', sessionRole: 'admin', gmNamespace: true });
-
-    const result = await tools.entity_move.execute!({ from: KARA, to: NEW_KARA }, { toolCallId: 't1', messages: [] });
-
-    expect((result as { ok: boolean }).ok).toBe(true);
-    expect(mineFor(karaPlayer).map((s) => s.characterPath)).toEqual([NEW_KARA]);
   });
 });
 

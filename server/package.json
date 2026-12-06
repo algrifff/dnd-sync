@@ -40,7 +40,6 @@
     "@tiptap/starter-kit": "^3.30.5",
     "@types/adm-zip": "^0.5.8",
     "adm-zip": "^0.6.1",
-    "ai": "^6.0.168",
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "lib0": "^0.2.117",
