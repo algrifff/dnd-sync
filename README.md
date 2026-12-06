@@ -202,8 +202,6 @@ Bun workspaces: `shared` and `server`. The `scripts/` folder holds one-off utili
 │       └── middleware.ts
 │
 └── scripts/                # One-off utilities (not a workspace)
-    ├── dedupe-vault.ts
-    ├── migrate-character-sheets.ts
     └── reset-db.ts
 ```
 
@@ -396,4 +394,4 @@ All routes live under `/api/`. ~70 endpoints; grouped:
 | Graph | `GET /api/graph`, `GET /api/graph/neighborhood/[...path]` |
 | Import (AI) | `POST /api/import`, `POST /api/import/[id]/analyse`, `POST /api/import/[id]/apply`, `POST /api/import/[id]/orchestrate` |
 | UI state | `POST /api/ui/gm-mode` |
-| Admin | `POST /api/admin/login`, `POST /api/admin/vault/upload` |
+| Admin | `POST /api/admin/login` |

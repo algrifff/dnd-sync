@@ -95,10 +95,6 @@ export function anchorTier(path: string): AnchorTier {
 const TIER_BOOSTS = { campaign: 4.0, canonical: 3.0 } as const;
 const TIER_FLOORS = { campaign: 60, canonical: 40 } as const;
 
-// Kept for any older consumer; reflects the campaign tier.
-export const ANCHOR_RADIUS_BOOST = TIER_BOOSTS.campaign;
-export const ANCHOR_RADIUS_FLOOR = TIER_FLOORS.campaign;
-
 /** Final render radius for a graph node, including the anchor boost.
  *  Use this everywhere instead of bare `radiusForDegree` so anchor
  *  notes stay visible even with degree 0 and the tier ordering is

@@ -2,20 +2,11 @@
 
 // Remote mouse pointers layered over collaborative content.
 //
-// Two coordinate modes are supported:
-//
-//  * Virtual-pixel mode (notes): pass `virtualWidth` and the fixed-
-//    width content column id. The coord scope is the column (same
-//    width on every peer), so pointer x/y stored as virtual-px line
-//    up exactly with drawing strokes stored in the same space. Dots
-//    portal into the column and inherit its CSS zoom so they scale
-//    with the drawings.
-//
-//  * Fraction mode (graph canvas): no `virtualWidth`. Coordinates
-//    are stored as fractions of the scope's scrollWidth/scrollHeight,
-//    which is how the original overlay worked. Still handy for
-//    rendering pointers on screens with no fixed-width anchor (the
-//    graph container fills the viewport at whatever size).
+// Pointers are stored in virtual pixels: pass `virtualWidth` and the fixed-
+// width content column id. The coord scope is the column (same width on
+// every peer), so pointer x/y line up exactly with drawing strokes stored in
+// the same space. Dots portal into the column and inherit its CSS zoom so
+// they scale with the drawings.
 //
 // The outer viewport scope is used to listen for moves (so the
 // whole main column is active) and to anchor edge chips when a peer
@@ -26,14 +17,13 @@ import { createPortal } from 'react-dom';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
 type VirtualPointer = { x: number; y: number };
-type FractionPointer = { xRel: number; yRel: number };
 
 type Remote = {
   clientId: number;
   userId: string;
   name: string;
   color: string;
-  // In virtual mode these are virtual-px; in fraction mode, 0..1.
+  // Virtual-px.
   x: number;
   y: number;
   cursorMode: 'color' | 'image';
@@ -45,7 +35,6 @@ export function PointerOverlay({
   user,
   coordScopeId,
   viewportScopeId,
-  scopeElementId,
   virtualWidth,
 }: {
   provider: HocuspocusProvider;
@@ -62,16 +51,12 @@ export function PointerOverlay({
   /** Element that scrolls around the coord scope. Defaults to the
    *  note's `note-main`. */
   viewportScopeId?: string;
-  /** Legacy single-scope prop — if given, used for both coord and
-   *  viewport. Kept for callers that haven't migrated to the two-
-   *  scope API (e.g. the graph canvas). */
-  scopeElementId?: string;
-  /** Presence of this prop flips on virtual-pixel mode. */
-  virtualWidth?: number;
+  /** Width of the fixed-width content column, in virtual px. */
+  virtualWidth: number;
 }): React.JSX.Element | null {
-  const resolvedCoordId = coordScopeId ?? scopeElementId ?? 'note-scroll-body';
+  const resolvedCoordId = coordScopeId ?? 'note-scroll-body';
   const resolvedViewportId =
-    viewportScopeId ?? scopeElementId ?? 'note-main';
+    viewportScopeId ?? 'note-main';
 
   const [remotes, setRemotes] = useState<Remote[]>([]);
   const [coordScope, setCoordScope] = useState<HTMLElement | null>(null);
@@ -126,36 +111,18 @@ export function PointerOverlay({
     if (!aw) return;
 
     let rafHandle = 0;
-    let last: VirtualPointer | FractionPointer | null = null;
+    let last: VirtualPointer | null = null;
     // Last pointer actually broadcast to peers. We gate updates on a
-    // small pixel-distance threshold so micro-jitter and RAF ticks
-    // on a still mouse don't spray awareness messages across the WS.
-    // The threshold is measured in the SAME unit space as `last` —
-    // virtual-px for notes (≈3 screen-px at default zoom), fractional
-    // for the graph (0.002 ≈ 2 px at 1000-px canvas).
-    let sent: VirtualPointer | FractionPointer | null = null;
+    // small virtual-px threshold (≈3 screen-px at default zoom) so
+    // micro-jitter and RAF ticks on a still mouse don't spray awareness
+    // messages across the WS.
+    let sent: VirtualPointer | null = null;
     const MIN_VIRTUAL_DELTA = 3;
-    const MIN_FRACTIONAL_DELTA = 0.002;
 
-    const distanceChanged = (
-      a: VirtualPointer | FractionPointer | null,
-      b: VirtualPointer | FractionPointer,
-    ): boolean => {
-      if (!a) return true;
-      if ('x' in b && 'x' in a) {
-        return (
-          Math.abs(a.x - b.x) >= MIN_VIRTUAL_DELTA ||
-          Math.abs(a.y - b.y) >= MIN_VIRTUAL_DELTA
-        );
-      }
-      if ('xRel' in b && 'xRel' in a) {
-        return (
-          Math.abs(a.xRel - b.xRel) >= MIN_FRACTIONAL_DELTA ||
-          Math.abs(a.yRel - b.yRel) >= MIN_FRACTIONAL_DELTA
-        );
-      }
-      return true;
-    };
+    const distanceChanged = (a: VirtualPointer | null, b: VirtualPointer): boolean =>
+      !a ||
+      Math.abs(a.x - b.x) >= MIN_VIRTUAL_DELTA ||
+      Math.abs(a.y - b.y) >= MIN_VIRTUAL_DELTA;
 
     const flush = (): void => {
       rafHandle = 0;
@@ -165,23 +132,13 @@ export function PointerOverlay({
       aw.setLocalStateField('pointer', last);
     };
     const onMove = (e: MouseEvent): void => {
-      if (virtualWidth) {
-        const rect = coordScope.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const scale = rect.width / virtualWidth;
-        last = {
-          x: (e.clientX - rect.left) / scale,
-          y: (e.clientY - rect.top) / scale,
-        };
-      } else {
-        const rect = coordScope.getBoundingClientRect();
-        const w = coordScope.scrollWidth;
-        const h = coordScope.scrollHeight;
-        if (w <= 0 || h <= 0) return;
-        const xInside = e.clientX - rect.left + coordScope.scrollLeft;
-        const yInside = e.clientY - rect.top + coordScope.scrollTop;
-        last = { xRel: clamp01(xInside / w), yRel: clamp01(yInside / h) };
-      }
+      const rect = coordScope.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const scale = rect.width / virtualWidth;
+      last = {
+        x: (e.clientX - rect.left) / scale,
+        y: (e.clientY - rect.top) / scale,
+      };
       if (!rafHandle) rafHandle = requestAnimationFrame(flush);
     };
     const onLeave = (): void => {
@@ -198,8 +155,7 @@ export function PointerOverlay({
     };
   }, [provider, coordScope, viewportScope, virtualWidth]);
 
-  // Read remote awareness, accepting either the virtual-px shape or
-  // the fraction shape.
+  // Read remote awareness (virtual-px shape).
   useEffect(() => {
     const aw = provider.awareness;
     if (!aw) return;
@@ -223,8 +179,6 @@ export function PointerOverlay({
     };
     const recompute = (): void => {
       if (!coordScope) return;
-      const w = coordScope.scrollWidth;
-      const h = coordScope.scrollHeight;
       const states = aw.getStates();
       const list: Remote[] = [];
       for (const [clientId, state] of states.entries()) {
@@ -232,28 +186,14 @@ export function PointerOverlay({
         const s = state as Partial<PeerState> | undefined;
         if (!s?.user || !s.pointer) continue;
         const p = s.pointer;
-        let x: number;
-        let y: number;
-        if (virtualWidth && typeof p.x === 'number' && typeof p.y === 'number') {
-          x = p.x;
-          y = p.y;
-        } else if (
-          !virtualWidth &&
-          typeof p.xRel === 'number' &&
-          typeof p.yRel === 'number'
-        ) {
-          x = p.xRel * w;
-          y = p.yRel * h;
-        } else {
-          continue;
-        }
+        if (typeof p.x !== 'number' || typeof p.y !== 'number') continue;
         list.push({
           clientId,
           userId: s.user.userId ?? '',
           name: s.user.name ?? 'Anonymous',
           color: s.user.color ?? 'var(--ink-soft)',
-          x,
-          y,
+          x: p.x,
+          y: p.y,
           cursorMode: s.user.cursorMode === 'image' ? 'image' : 'color',
           avatarVersion:
             typeof s.user.avatarVersion === 'number'
@@ -295,13 +235,9 @@ export function PointerOverlay({
 
   const coordRect = coordRectRef.current;
   const viewportRect = viewportRectRef.current;
-  // Effective scale between virtual-px / fraction units and coord
-  // scope screen pixels.
-  const yScale = virtualWidth
-    ? coordRect && coordRect.width > 0
-      ? coordRect.width / virtualWidth
-      : 1
-    : 1;
+  // Effective scale between virtual px and coord scope screen pixels.
+  const yScale =
+    coordRect && coordRect.width > 0 ? coordRect.width / virtualWidth : 1;
 
   // Dots sit inside the coord scope so they scroll with content and
   // inherit any CSS zoom applied there.
@@ -403,7 +339,7 @@ type PeerState = {
     cursorMode?: 'color' | 'image';
     avatarVersion?: number;
   };
-  pointer?: (Partial<VirtualPointer> & Partial<FractionPointer>) | null;
+  pointer?: Partial<VirtualPointer> | null;
 };
 
 function PointerDot({
@@ -485,10 +421,4 @@ function EdgeChip({
       {name}
     </button>
   );
-}
-
-function clamp01(n: number): number {
-  if (n < 0) return 0;
-  if (n > 1) return 1;
-  return n;
 }

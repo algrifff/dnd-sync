@@ -63,7 +63,6 @@ const config: NextConfig = {
     'yjs',
     'y-prosemirror',
     'y-protocols',
-    'lib0',
 
     // Hocuspocus (wraps Yjs).
     '@hocuspocus/server',

@@ -130,12 +130,3 @@ export function isCanonicalNotePath(path: string): boolean {
 
   return false;
 }
-
-export function isCanonicalAssetPath(path: string): boolean {
-  return (
-    path.startsWith('Assets/Portraits/') ||
-    path.startsWith('Assets/Maps/') ||
-    path.startsWith('Assets/Tokens/') ||
-    path.startsWith('Assets/')
-  );
-}

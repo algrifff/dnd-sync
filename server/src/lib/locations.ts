@@ -53,44 +53,6 @@ export function deriveLocationFromFrontmatter(opts: {
   ).run(opts.groupId, opts.notePath, name, type, region, parentPath, Date.now());
 }
 
-export type LocationListRow = {
-  notePath: string;
-  name: string;
-  type: string | null;
-  region: string | null;
-  parentPath: string | null;
-  updatedAt: number;
-};
-
-export function listLocations(groupId: string): LocationListRow[] {
-  return getDb()
-    .query<
-      {
-        note_path: string;
-        name: string;
-        type: string | null;
-        region: string | null;
-        parent_path: string | null;
-        updated_at: number;
-      },
-      [string]
-    >(
-      `SELECT note_path, name, type, region, parent_path, updated_at
-         FROM locations
-        WHERE group_id = ?
-        ORDER BY name COLLATE NOCASE`,
-    )
-    .all(groupId)
-    .map((r) => ({
-      notePath: r.note_path,
-      name: r.name,
-      type: r.type,
-      region: r.region,
-      parentPath: r.parent_path,
-      updatedAt: r.updated_at,
-    }));
-}
-
 function strOrNull(v: unknown): string | null {
   return typeof v === 'string' && v.trim().length > 0 ? v.trim() : null;
 }

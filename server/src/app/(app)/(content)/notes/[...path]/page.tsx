@@ -330,11 +330,6 @@ function resolveCharacterView(args: {
 
   const displayName = strOr(sheet.name) ?? filenameDisplayName(args.path);
 
-  const portraitVault = strOr(fm.portrait);
-  const portraitUrl = portraitVault
-    ? `/api/assets/by-path?path=${encodeURIComponent(portraitVault)}`
-    : null;
-
   const isOwner =
     templateKind === 'pc' &&
     typeof fm.player === 'string' &&
@@ -346,11 +341,9 @@ function resolveCharacterView(args: {
     isOwner;
 
   return {
-    roleLabel: ROLE_LABELS[templateKind],
     template,
     sheet,
     displayName,
-    portraitUrl,
     canWriteAll,
     rawKind: typeof fm.kind === 'string' ? fm.kind : undefined,
   };
@@ -390,26 +383,10 @@ function filenameDisplayName(notePath: string): string {
   return (notePath.split('/').pop() ?? notePath).replace(/\.(md|canvas)$/i, '');
 }
 
-const ROLE_LABELS: Record<TemplateKind, string> = {
-  character: 'Character',
-  person: 'Person',
-  creature: 'Creature',
-  session: 'Session',
-  item: 'Item',
-  location: 'Location',
-  pc: 'Player character',
-  npc: 'NPC',
-  ally: 'Ally',
-  villain: 'Villain',
-  monster: 'Monster',
-};
-
 export type CharacterView = {
-  roleLabel: string;
   template: NoteTemplate;
   sheet: Record<string, unknown>;
   displayName: string;
-  portraitUrl: string | null;
   canWriteAll: boolean;
   rawKind: string | undefined;
 };

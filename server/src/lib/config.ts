@@ -53,18 +53,6 @@ export function getConfigValue(key: ConfigKey): string {
   return stored;
 }
 
-/** Force a new value for a config key. */
-export function setConfigValue(key: ConfigKey, value: string): void {
-  writeRow(key, value);
-}
-
-/** Convenience: generate + store a fresh secret. Returns the new value. */
-export function regenerateConfigValue(key: ConfigKey): string {
-  const fresh = generateSecret();
-  writeRow(key, fresh);
-  return fresh;
-}
-
 /**
  * Called once at server boot. Seeds missing keys with random secrets and
  * prints the admin token to stdout the first time it's generated so the

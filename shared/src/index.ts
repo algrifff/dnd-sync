@@ -1,6 +1,5 @@
-// Public surface of @compendium/shared — constants + protocol schemas.
+// Public surface of @compendium/shared — protocol schemas.
 
-export * from './constants';
 export * from './protocol';
 export * from './schemas/kind';
 export * from './schemas/relation';

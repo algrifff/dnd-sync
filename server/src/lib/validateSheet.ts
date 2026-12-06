@@ -45,24 +45,3 @@ export function validateSheet(
     })),
   };
 }
-
-/** Convenience: validate and throw a typed error on failure. */
-export class SheetValidationError extends Error {
-  constructor(
-    public readonly kind: string,
-    public readonly issues: Array<{ path: string; message: string }>,
-  ) {
-    super(
-      `invalid ${kind} sheet: ${issues
-        .map((i) => `${i.path || '<root>'}: ${i.message}`)
-        .join('; ')}`,
-    );
-    this.name = 'SheetValidationError';
-  }
-}
-
-export function parseSheet<T = unknown>(kind: string, sheet: unknown): T {
-  const res = validateSheet(kind, sheet);
-  if (!res.ok) throw new SheetValidationError(kind, res.issues);
-  return res.data as T;
-}

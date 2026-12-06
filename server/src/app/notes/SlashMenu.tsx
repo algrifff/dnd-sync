@@ -269,7 +269,6 @@ export function SlashMenu({
 }): React.JSX.Element | null {
   const [trigger, setTrigger] = useState<Trigger | null>(null);
   const [highlight, setHighlight] = useState<number>(0);
-  const popoverRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pickResolverRef = useRef<((file: File | null) => void) | null>(null);
   const [notePicker, setNotePicker] = useState<{
@@ -430,7 +429,6 @@ export function SlashMenu({
       {hiddenFileInput}
       {notePickerEl}
       <div
-        ref={popoverRef}
         role="listbox"
         aria-label="Slash commands"
         className="fixed z-50 w-72 overflow-hidden rounded-[10px] border border-[var(--rule)] bg-[var(--vellum)] shadow-[0_12px_32px_rgb(var(--ink-rgb) / 0.18)]"

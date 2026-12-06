@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { adminLoginLimiter, createWindowLimiter, oauthRegisterGlobalLimiter, webLoginLimiter, wsAuthLimiter } from './ratelimit';
+import { adminLoginLimiter, createWindowLimiter, oauthRegisterGlobalLimiter, webLoginLimiter } from './ratelimit';
 
 describe('webLoginLimiter', () => {
   it('allows by default', () => {
@@ -33,11 +33,11 @@ describe('webLoginLimiter', () => {
     expect(webLoginLimiter.check(key, true).allowed).toBe(true);
   });
 
-  it('does not cross-pollinate with wsAuthLimiter', () => {
+  it('does not cross-pollinate with adminLoginLimiter', () => {
     const key = 'ip-d-' + Math.random();
     for (let i = 0; i < 10; i++) webLoginLimiter.recordFailure(key, false);
     expect(webLoginLimiter.check(key, false).allowed).toBe(false);
-    expect(wsAuthLimiter.check(key, false).allowed).toBe(true);
+    expect(adminLoginLimiter.check(key, false).allowed).toBe(true);
   });
 });
 
@@ -73,12 +73,11 @@ describe('adminLoginLimiter', () => {
     expect(adminLoginLimiter.check(key, true).allowed).toBe(true);
   });
 
-  it('does not cross-pollinate with webLoginLimiter or wsAuthLimiter', () => {
+  it('does not cross-pollinate with webLoginLimiter', () => {
     const key = 'ip-admin-d-' + Math.random();
     for (let i = 0; i < 10; i++) adminLoginLimiter.recordFailure(key, false);
     expect(adminLoginLimiter.check(key, false).allowed).toBe(false);
     expect(webLoginLimiter.check(key, false).allowed).toBe(true);
-    expect(wsAuthLimiter.check(key, false).allowed).toBe(true);
   });
 
   it('stays under the lockout threshold at 9 failures', () => {
