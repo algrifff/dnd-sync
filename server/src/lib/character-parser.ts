@@ -1,7 +1,6 @@
 // Extract a structured D&D 5e character sheet from raw markdown content.
-// Used by every flow that turns user-supplied prose into a character
-// note: bulk import scripts, the in-app AI import pipeline, and the AI
-// `entity_create` tool when given a body. The output `frontmatter.sheet`
+// Used by Smart Import (ai/skills/extract.ts) to turn user-supplied prose
+// into a character note. The output `frontmatter.sheet`
 // lights up the CharacterSheet UI, party sidebar, and SheetHeader
 // inline editors.
 //

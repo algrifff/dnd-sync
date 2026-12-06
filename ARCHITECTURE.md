@@ -56,7 +56,7 @@ Bun workspaces at the repo root.
 │       └── middleware.ts
 ├── shared/         # @compendium/shared — Zod schemas + protocol constants
 │   └── src/        # Consumed as TS source, no build step
-├── scripts/        # One-off utilities (vault dedupe, sheet migration, etc.)
+├── scripts/        # Tooling: gate.ts (memory-gated runner), reset-db.ts
 ├── package.json    # Workspaces: ["shared", "server"]
 └── railway.toml    # Points at server/Dockerfile
 ```

@@ -11,7 +11,7 @@ Players connect via a web dashboard. Notes sync live across all clients via Yjs 
 ```
 server/     # Next.js 15 App Router + custom WebSocket server (the main app)
 shared/     # @compendium/shared — Zod schemas + protocol constants (no build step)
-scripts/    # one-off utilities (e.g. vault deduplication)
+scripts/    # tooling: gate.ts (memory-gated runner), reset-db.ts
 ```
 
 ## Commands

@@ -51,7 +51,7 @@ If namespaced tags are common, move step 5 up. If almost no World uses tags, dro
    - `addRelation({ groupId, from, relation, to, sessionPath, userId })`: canonicalises the pair, inserts `INSERT OR IGNORE`, and in the same transaction inserts the plain `is_manual = 1` row into `note_links` for the pair (as `api/notes/backlink/route.ts` does). Idempotent. Reports `added` or `unchanged`, like `addHistoryEntry`.
    - `listRelations({ groupId, role, path })`: returns every Relationship the note takes part in, both directions, each resolved to the reading side's type (`inverseOf` when the note is the `to` end). Applies `visibilityFor(role)` to **both** Notes of every row, so an edge to a Secret or Private Note never appears. This is the only read path; do not query the table elsewhere.
 4. Carry the rows with their Notes. Wherever the code touches `note_links` for a rename, move, delete, or duplicate, do the same for `note_relations`. The places, from `git grep -n "note_links"`:
-   - move/rename: `api/notes/move/route.ts`, `lib/move-folder.ts`, `api/notes/promote/route.ts`, and the `ai/tools.ts` move helpers (`UPDATE ... SET from_path/to_path`)
+   - move/rename: `api/notes/move/route.ts`, `lib/move-folder.ts`, and `api/notes/promote/route.ts` (`UPDATE ... SET from_path/to_path`)
    - delete: `api/notes/[...path]/route.ts`, `api/campaigns/delete/route.ts`, `api/folders/delete/route.ts`
    - duplicate: `api/notes/duplicate/route.ts` (the copy gets no Relationships; say so in a comment)
    - bulk rebuild: `lib/write-note.ts` rewrites `note_links` wholesale; leave `note_relations` alone there, since they are authored.

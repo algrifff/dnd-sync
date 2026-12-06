@@ -594,7 +594,7 @@ describe('closeDocumentConnections — server-write token protocol', () => {
   });
 
   it('should not let an unrelated eviction consume an in-flight operation\'s token (NEW-2)', async () => {
-    // Arrange — op A (entity_edit_content) takes its token and starts
+    // Arrange — op A (a server-side content write) takes its token and starts
     // computing the new document.
     const tokenA = await closeDocumentForWrite(GROUP, PROTO_PATH);
 
