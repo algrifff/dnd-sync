@@ -80,7 +80,8 @@ export function deriveSessionFromFrontmatter(opts: {
   } catch {
     fm = {};
   }
-  if (fm.kind !== 'session') {
+  // A folder's index.md is that folder's page, never a Session.
+  if (fm.kind !== 'session' || /(^|\/)index\.md$/i.test(opts.notePath)) {
     db.query(
       'DELETE FROM session_notes WHERE group_id = ? AND note_path = ?',
     ).run(opts.groupId, opts.notePath);

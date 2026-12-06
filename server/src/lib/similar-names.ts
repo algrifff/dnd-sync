@@ -18,10 +18,9 @@ export type SimilarNote = {
   reason: SimilarReason;
 };
 
-/** Kinds that are never offered: a Session log or a legacy drawing note
- *  (Excalidraw is retired, but old notes keep the kind) is not what
- *  someone means by "this Person already exists". */
-const SKIPPED_KINDS = new Set(['session', 'excalidraw']);
+/** A Session log is never what someone means by "this Person already
+ *  exists". */
+const SKIPPED_KINDS = new Set(['session']);
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'of']);
 
