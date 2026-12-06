@@ -1,20 +1,14 @@
 'use client';
 
-// Full per-row review table for an import job, plus the Smart Import
-// orchestration overlay.
-//
-// Two distinct flows share this component:
-//
-//  1. Manual review — Analyse → per-row accept/reject → Apply
-//  2. Smart Import  — multi-pass AI orchestrator, possibly pausing to
-//     ask the DM questions via a blocking full-screen chat overlay.
+// Smart Import panel for an import job: a multi-pass AI orchestrator that
+// may pause to ask the DM questions via a blocking full-screen chat overlay.
 //
 // The `liveJob` state is initialised from the server-rendered prop and
 // kept up-to-date by a 2-second polling loop whenever the job is in an
 // orchestrating state. The chat overlay resolves answers by POSTing to
 // /api/import/:id/answer.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EVENTS, track } from '@/lib/analytics/client';
 import posthog from '@/lib/posthog-web';
 import Link from 'next/link';
@@ -22,11 +16,6 @@ import { useRouter } from 'next/navigation';
 import { Loader2, Sparkles, Send } from 'lucide-react';
 import type { ImportJob, ImportStatus } from '@/lib/imports';
 import type { ImportPlan } from '@/lib/import-parse';
-import type { AnalyseStats, PlannedNote } from '@/lib/import-analyse';
-import type { ImportClassifyResult } from '@/lib/ai/skills/types';
-
-type Kind = ImportClassifyResult['kind'];
-type Role = NonNullable<ImportClassifyResult['role']>;
 
 // Defined locally to avoid importing a server module in a client component.
 type OrchestrationPhase = 'assets' | 'campaign' | 'entities' | 'quality' | 'done';
@@ -40,22 +29,6 @@ type OrchestrationState = {
   summary: string | null;
   phaseLog: Array<{ phase: string; completedAt: number; count?: number }>;
 };
-
-const KINDS: Array<{ value: Kind; label: string }> = [
-  { value: 'character', label: 'Character' },
-  { value: 'session', label: 'Session' },
-  { value: 'location', label: 'Location' },
-  { value: 'item', label: 'Item' },
-  { value: 'lore', label: 'Lore' },
-  { value: 'plain', label: 'Plain' },
-];
-
-const ROLES: Array<{ value: Role; label: string }> = [
-  { value: 'pc', label: 'PC' },
-  { value: 'npc', label: 'NPC' },
-  { value: 'ally', label: 'Ally' },
-  { value: 'villain', label: 'Villain' },
-];
 
 const PHASE_STEPS: Array<{ label: string; phase: OrchestrationPhase }> = [
   { label: 'Assets',   phase: 'assets' },
@@ -86,14 +59,6 @@ export function ImportJobPanel({
   csrfToken: string;
 }): React.JSX.Element {
   const router = useRouter();
-  const stats = job.stats as AnalyseStats | null;
-  const plannedNotes =
-    (plan as (ImportPlan & { plannedNotes?: PlannedNote[] }) | null)
-      ?.plannedNotes ?? null;
-
-  const [rows, setRows] = useState<PlannedNote[]>(() =>
-    plannedNotes ? plannedNotes.slice() : [],
-  );
   const [busy, setBusy] = useState<boolean>(false);
   const [flash, setFlash] = useState<{
     kind: 'ok' | 'error';
@@ -114,9 +79,9 @@ export function ImportJobPanel({
     track(EVENTS.IMPORT_REVIEW_VIEWED, {
       job_id: job.id,
       status: job.status,
-      row_count: plannedNotes?.length ?? 0,
+      row_count: plan?.totals.noteCount ?? 0,
     });
-  }, [job.id, job.status, plannedNotes]);
+  }, [job.id, job.status, plan]);
 
   useEffect(() => {
     if (!orchestrating) return;
@@ -162,217 +127,6 @@ export function ImportJobPanel({
 
   const applyable = liveJob.status === 'ready' || liveJob.status === 'uploaded';
 
-  // ── PATCH flush (debounced) ──────────────────────────────────────────
-
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<
-    Map<
-      string,
-      {
-        id: string;
-        accepted?: boolean;
-        canonicalPath?: string;
-        kind?: Kind;
-        role?: Role | null;
-      }
-    >
-  >(new Map());
-
-  const flush = useCallback(async () => {
-    if (pending.current.size === 0) return;
-    const payload = { notes: [...pending.current.values()] };
-    pending.current.clear();
-    try {
-      const res = await fetch(`/api/import/${encodeURIComponent(job.id)}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken,
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setFlash({
-          kind: 'error',
-          message: body.error ?? `save failed (${res.status})`,
-        });
-      }
-    } catch (err) {
-      setFlash({
-        kind: 'error',
-        message: err instanceof Error ? err.message : 'network error',
-      });
-    }
-  }, [csrfToken, job.id]);
-
-  const queue = useCallback(
-    (
-      rowId: string,
-      patch: Partial<{
-        accepted: boolean;
-        canonicalPath: string;
-        kind: Kind;
-        role: Role | null;
-      }>,
-    ): void => {
-      const current = pending.current.get(rowId) ?? { id: rowId };
-      pending.current.set(rowId, { ...current, ...patch });
-      if (flushTimer.current) clearTimeout(flushTimer.current);
-      flushTimer.current = setTimeout(() => {
-        void flush();
-      }, 500);
-    },
-    [flush],
-  );
-
-  // ── Row mutators ─────────────────────────────────────────────────────
-
-  const mutate = useCallback(
-    (rowId: string, fn: (r: PlannedNote) => PlannedNote): void => {
-      setRows((prev) => prev.map((r) => (r.id === rowId ? fn(r) : r)));
-    },
-    [],
-  );
-
-  const setAccepted = (rowId: string, accepted: boolean): void => {
-    mutate(rowId, (r) => ({ ...r, accepted }));
-    queue(rowId, { accepted });
-  };
-  const setPath = (rowId: string, canonicalPath: string): void => {
-    mutate(rowId, (r) =>
-      r.classification
-        ? { ...r, classification: { ...r.classification, canonicalPath } }
-        : r,
-    );
-    queue(rowId, { canonicalPath });
-  };
-  const setKind = (rowId: string, kind: Kind): void => {
-    mutate(rowId, (r) =>
-      r.classification
-        ? { ...r, classification: { ...r.classification, kind } }
-        : r,
-    );
-    queue(rowId, { kind });
-  };
-  const setRole = (rowId: string, role: Role | null): void => {
-    mutate(rowId, (r) =>
-      r.classification
-        ? { ...r, classification: { ...r.classification, role } }
-        : r,
-    );
-    queue(rowId, { role });
-  };
-
-  // ── Bulk actions ─────────────────────────────────────────────────────
-
-  const acceptAll = (): void => {
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.accepted) return r;
-        pending.current.set(r.id, {
-          ...(pending.current.get(r.id) ?? { id: r.id }),
-          accepted: true,
-        });
-        return { ...r, accepted: true };
-      }),
-    );
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    void flush();
-  };
-  const rejectAll = (): void => {
-    setRows((prev) =>
-      prev.map((r) => {
-        if (!r.accepted) return r;
-        pending.current.set(r.id, {
-          ...(pending.current.get(r.id) ?? { id: r.id }),
-          accepted: false,
-        });
-        return { ...r, accepted: false };
-      }),
-    );
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    void flush();
-  };
-  const rejectPlain = (): void => {
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.classification?.kind !== 'plain') return r;
-        if (!r.accepted) return r;
-        pending.current.set(r.id, {
-          ...(pending.current.get(r.id) ?? { id: r.id }),
-          accepted: false,
-        });
-        return { ...r, accepted: false };
-      }),
-    );
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    void flush();
-  };
-
-  // ── Actions: Apply / Cancel / Smart Import ────────────────────────────
-
-  const apply = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFlash(null);
-    if (flushTimer.current) {
-      clearTimeout(flushTimer.current);
-      flushTimer.current = null;
-    }
-    await flush();
-    try {
-      const res = await fetch(
-        `/api/import/${encodeURIComponent(job.id)}/apply`,
-        {
-          method: 'POST',
-          headers: { 'X-CSRF-Token': csrfToken },
-        },
-      );
-      const body = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        moved?: number;
-        merged?: number;
-        keptInPlace?: number;
-        failed?: number;
-        assetsCommitted?: number;
-        error?: string;
-        message?: string;
-      };
-      if (!res.ok || !body.ok) {
-        setFlash({
-          kind: 'error',
-          message:
-            body.message ?? body.error ?? `apply failed (${res.status})`,
-        });
-        return;
-      }
-      setFlash({
-        kind: 'ok',
-        message: `Applied — ${body.moved ?? 0} moved · ${body.merged ?? 0} merged · ${body.keptInPlace ?? 0} kept · ${body.assetsCommitted ?? 0} assets${
-          body.failed ? ` · ${body.failed} failed` : ''
-        }`,
-      });
-      posthog.capture('import_job_applied', {
-        job_id: job.id,
-        moved: body.moved ?? 0,
-        merged: body.merged ?? 0,
-        kept_in_place: body.keptInPlace ?? 0,
-        assets_committed: body.assetsCommitted ?? 0,
-        failed: body.failed ?? 0,
-        accepted_count: counts.accepted,
-        total_count: counts.total,
-      });
-      router.refresh();
-    } catch (err) {
-      setFlash({
-        kind: 'error',
-        message: err instanceof Error ? err.message : 'network error',
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const cancel = async (): Promise<void> => {
     if (busy) return;
@@ -481,21 +235,11 @@ export function ImportJobPanel({
     }
   };
 
-  // ── Derived counts ────────────────────────────────────────────────────
-
-  const counts = useMemo(() => {
-    let accepted = 0;
-    for (const r of rows) {
-      if (r.accepted) accepted++;
-    }
-    return { accepted, total: rows.length };
-  }, [rows]);
-
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
     <div className="space-y-5">
-      <StatsBar job={liveJob} stats={stats} plan={plan} acceptedCount={counts.accepted} />
+      <StatsBar plan={plan} />
 
       {flash && (
         <div
@@ -521,33 +265,9 @@ export function ImportJobPanel({
         </div>
       )}
 
-      {/* Manual review controls — hidden when orchestrating */}
+      {/* Controls — hidden when orchestrating */}
       {!disabledState && !orchestrating && (
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={acceptAll}
-            disabled={busy}
-            className="rounded-[6px] border border-[var(--rule)] bg-[var(--parchment)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--parchment-sunk)] disabled:opacity-50"
-          >
-            Accept all
-          </button>
-          <button
-            type="button"
-            onClick={rejectPlain}
-            disabled={busy}
-            className="rounded-[6px] border border-[var(--rule)] bg-[var(--parchment)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--parchment-sunk)] disabled:opacity-50"
-          >
-            Reject plain
-          </button>
-          <button
-            type="button"
-            onClick={rejectAll}
-            disabled={busy}
-            className="rounded-[6px] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] transition hover:text-[var(--ink)] disabled:opacity-50"
-          >
-            Reject all
-          </button>
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -568,39 +288,14 @@ export function ImportJobPanel({
                 : <Sparkles size={11} />}
               Smart Import
             </button>
-            <button
-              type="button"
-              onClick={apply}
-              disabled={busy || !applyable || counts.accepted === 0}
-              className="rounded-[8px] bg-[var(--ink)] px-4 py-1.5 text-xs font-medium text-[var(--parchment)] transition hover:bg-[var(--vellum)] disabled:opacity-50"
-            >
-              {busy ? 'Applying…' : `Apply ${counts.accepted}`}
-            </button>
           </div>
         </div>
       )}
 
-      {/* Manual review table — hidden when orchestrating */}
-      {!orchestrating && !orchestrationDone && (
-        rows.length === 0 ? (
-          <p className="text-sm text-[var(--ink-soft)]">
-            No planned notes on this job. {plan ? 'Wait for analyse to finish.' : 'Parse failed — cancel and re-upload.'}
-          </p>
-        ) : (
-          <ul className="divide-y divide-[var(--rule)]/50 overflow-hidden rounded-[10px] border border-[var(--rule)] bg-[var(--parchment)] text-sm">
-            {rows.map((r) => (
-              <Row
-                key={r.id}
-                row={r}
-                disabled={disabledState}
-                onToggle={(v) => setAccepted(r.id, v)}
-                onPath={(v) => setPath(r.id, v)}
-                onKind={(v) => setKind(r.id, v)}
-                onRole={(v) => setRole(r.id, v)}
-              />
-            ))}
-          </ul>
-        )
+      {!plan && !orchestrating && !orchestrationDone && (
+        <p className="text-sm text-[var(--ink-soft)]">
+          Parse failed — cancel and re-upload.
+        </p>
       )}
 
       <footer className="flex items-center justify-between text-xs text-[var(--ink-soft)]">
@@ -835,39 +530,11 @@ function ChatBubble({ msg }: { msg: OrchestrationMsg }): React.JSX.Element {
 
 // ── Stats ──────────────────────────────────────────────────────────────
 
-function StatsBar({
-  job,
-  stats,
-  plan,
-  acceptedCount,
-}: {
-  job: ImportJob;
-  stats: AnalyseStats | null;
-  plan: ImportPlan | null;
-  acceptedCount: number;
-}): React.JSX.Element {
-  const totalTokens = stats
-    ? stats.inputTokens + stats.outputTokens + stats.reasoningTokens
-    : 0;
-
+function StatsBar({ plan }: { plan: ImportPlan | null }): React.JSX.Element {
   return (
-    <div className="grid grid-cols-2 gap-2 rounded-[10px] border border-[var(--rule)] bg-[var(--parchment)] p-3 text-xs md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 rounded-[10px] border border-[var(--rule)] bg-[var(--parchment)] p-3 text-xs">
       <Stat label="Notes" value={plan?.totals.noteCount ?? 0} />
       <Stat label="Assets" value={plan?.totals.assetCount ?? 0} />
-      <Stat label="Accepted" value={acceptedCount} />
-      <Stat
-        label="AI calls"
-        value={stats ? `${stats.callCount} · ${totalTokens.toLocaleString()} tok` : '—'}
-      />
-      <Stat label="Spent" value={stats ? `$${stats.costUsd.toFixed(3)}` : '—'} />
-      {job.status === 'analysing' && (
-        <div className="col-span-full flex items-center gap-2 text-[var(--ink-soft)]">
-          <Loader2 size={12} className="animate-spin" aria-hidden />
-          <span>
-            {stats?.done ?? 0} / {stats?.total ?? plan?.totals.noteCount ?? 0} done
-          </span>
-        </div>
-      )}
     </div>
   );
 }
@@ -880,134 +547,5 @@ function Stat({ label, value }: { label: string; value: string | number }): Reac
       </div>
       <div className="text-sm font-semibold text-[var(--ink)]">{value}</div>
     </div>
-  );
-}
-
-// ── Row ────────────────────────────────────────────────────────────────
-
-function Row({
-  row,
-  disabled,
-  onToggle,
-  onPath,
-  onKind,
-  onRole,
-}: {
-  row: PlannedNote;
-  disabled: boolean;
-  onToggle: (accepted: boolean) => void;
-  onPath: (value: string) => void;
-  onKind: (value: Kind) => void;
-  onRole: (value: Role | null) => void;
-}): React.JSX.Element {
-  const c = row.classification;
-  const [pathDraft, setPathDraft] = useState<string>(c?.canonicalPath ?? row.sourcePath);
-
-  const lastUpstream = useRef<string>(c?.canonicalPath ?? row.sourcePath);
-  const upstream = c?.canonicalPath ?? row.sourcePath;
-  if (lastUpstream.current !== upstream) {
-    lastUpstream.current = upstream;
-    setPathDraft(upstream);
-  }
-
-  const confidenceColor =
-    c && c.confidence >= 0.8
-      ? 'text-[var(--moss)]'
-      : c && c.confidence >= 0.4
-        ? 'text-[var(--candlelight)]'
-        : 'text-[var(--wine)]';
-
-  const tagsLabel =
-    c?.tags && c.tags.length > 0
-      ? c.tags.slice(0, 4).map((t) => `#${t}`).join(' ')
-      : null;
-
-  const linksCount = c?.wikilinks?.length ?? 0;
-  const sheetFields = c?.sheet ? Object.keys(c.sheet).length : 0;
-
-  return (
-    <li className="px-3 py-2">
-      <div className="flex items-center gap-3">
-        <input
-          type="checkbox"
-          checked={row.accepted}
-          onChange={(e) => onToggle(e.target.checked)}
-          disabled={disabled}
-          className="h-4 w-4 shrink-0 accent-[var(--ink)]"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="font-mono text-[11px] text-[var(--ink-soft)]">
-            {row.sourcePath}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5">
-            <span className="text-[var(--ink-soft)]">→</span>
-            <input
-              type="text"
-              value={pathDraft}
-              onChange={(e) => setPathDraft(e.target.value)}
-              onBlur={() => {
-                if (pathDraft !== upstream) onPath(pathDraft);
-              }}
-              disabled={disabled || !c}
-              className="flex-1 rounded-[4px] border border-[var(--rule)] bg-[var(--vellum)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] outline-none focus:border-[var(--candlelight)] disabled:cursor-not-allowed disabled:opacity-70"
-            />
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          {c && (
-            <>
-              <select
-                value={c.kind}
-                onChange={(e) => onKind(e.target.value as Kind)}
-                disabled={disabled}
-                className="rounded-[4px] border border-[var(--rule)] bg-[var(--vellum)] px-1.5 py-0.5 text-[11px] text-[var(--ink)]"
-              >
-                {KINDS.map((k) => (
-                  <option key={k.value} value={k.value}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
-              {c.kind === 'character' && (
-                <select
-                  value={c.role ?? 'npc'}
-                  onChange={(e) => onRole(e.target.value as Role)}
-                  disabled={disabled}
-                  className="rounded-[4px] border border-[var(--rule)] bg-[var(--vellum)] px-1.5 py-0.5 text-[11px] text-[var(--ink)]"
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <span
-                className={'text-[10px] ' + confidenceColor}
-                title={`Model confidence: ${(c.confidence * 100).toFixed(0)}%`}
-              >
-                {(c.confidence * 100).toFixed(0)}%
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      {c && (
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-[10px] text-[var(--ink-soft)]">
-          {sheetFields > 0 && <span>sheet: {sheetFields} field{sheetFields === 1 ? '' : 's'}</span>}
-          {tagsLabel && <span>{tagsLabel}</span>}
-          {linksCount > 0 && <span>{linksCount} link{linksCount === 1 ? '' : 's'}</span>}
-          {c.portraitImage && <span>📷 {c.portraitImage}</span>}
-          {c.rationale && <span className="italic truncate max-w-[60%]">{c.rationale}</span>}
-        </div>
-      )}
-      {!c && (
-        <div className="mt-1 pl-7 text-[10px] text-[var(--wine)]">
-          Not classified yet — run analyse or accept to keep in place.
-        </div>
-      )}
-    </li>
   );
 }

@@ -30,7 +30,7 @@ import { getPmSchema } from '@/lib/pm-schema';
 import { getTemplate, type TemplateKind } from '@/lib/templates';
 import { deriveAllIndexes } from '@/lib/derive-indexes';
 import { deriveFolderIndex, parentFolderUnderCampaign } from '@/lib/campaign-index';
-import { writeNote } from '@/lib/import-apply';
+import { writeNote } from '@/lib/write-note';
 
 /** Kinds that carry a template-seeded Sheet. */
 const SHEETED: readonly NoteKind[] = ['character', 'person', 'creature', 'item', 'location', 'session'];

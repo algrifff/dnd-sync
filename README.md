@@ -6,7 +6,7 @@ Self-hosted TTRPG note-taking web app for players and GMs — real-time collabor
 
 - Real-time collaborative notes (Yjs + Hocuspocus, ProseMirror state)
 - Character sheets with inline-editable headers (per-kind: character / person / creature / item / location)
-- AI-assisted Markdown vault import (upload → analyse → review → apply)
+- AI-assisted Markdown vault import (Smart Import: upload → AI orchestration → applied)
 - 3D knowledge graph (Sigma.js + Graphology) with hierarchical layout
 - Auto-managed campaign index (per-world TOC, bidirectional backlinks)
 - Per-world collaborative drawings (Excalidraw)
@@ -196,7 +196,7 @@ Bun workspaces: `shared` and `server`. The `scripts/` folder holds one-off utili
 │       │   ├── notes.ts    # Note CRUD, backlink derivation, FTS sync
 │       │   ├── campaign-index.ts
 │       │   ├── graph.ts
-│       │   ├── import-*.ts # Parse / analyse / apply pipeline
+│       │   ├── import-*.ts # Parse + Smart Import orchestration
 │       │   └── ai/         # OpenAI client, import skills
 │       ├── collab/         # Hocuspocus server (web rich-text collab)
 │       └── middleware.ts
@@ -392,6 +392,6 @@ All routes live under `/api/`. ~70 endpoints; grouped:
 | Connections | `POST`/`DELETE /api/notes/relations` (a Relationship, or `relation: 'link'` for a plain link) |
 | MCP connector | `POST /api/mcp`, `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /api/oauth/register`, `POST /api/oauth/authorize`, `POST /api/oauth/token`, `POST /api/oauth/revoke`, `DELETE /api/oauth/grants/[id]` |
 | Graph | `GET /api/graph`, `GET /api/graph/neighborhood/[...path]` |
-| Import (AI) | `POST /api/import`, `POST /api/import/[id]/analyse`, `POST /api/import/[id]/apply`, `POST /api/import/[id]/orchestrate` |
+| Import (AI) | `POST /api/import`, `POST /api/import/[id]/orchestrate`, `POST /api/import/[id]/answer` |
 | UI state | `POST /api/ui/gm-mode` |
 | Admin | `POST /api/admin/login` |

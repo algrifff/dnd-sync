@@ -24,9 +24,8 @@ import {
   type ImportJob,
   type ImportStatus,
 } from './imports';
-import { isAnalyseRunning } from './import-analyse';
 import type { ImportPlan } from './import-parse';
-import { writeNote, commitAsset, composeMarkdown } from './import-apply';
+import { writeNote, commitAsset, composeMarkdown } from './write-note';
 import { runClassify, type ClassifyInput } from './ai/skills/classify';
 import {
   extractAlly,
@@ -123,7 +122,7 @@ export const STALLED_REASON =
   'Timed out waiting for an answer — the import asked a question and ' +
   'nobody replied. Re-upload the vault to try again.';
 
-export const IDLE_EXPIRED_REASON =
+const IDLE_EXPIRED_REASON =
   'Abandoned — this upload was never started and has been cleaned up.';
 
 function envInt(name: string, fallback: number): number {
@@ -143,7 +142,7 @@ function unref(timer: ReturnType<typeof setTimeout>): void {
 // ── Types ──────────────────────────────────────────────────────────────
 
 /** One campaign resolved during the campaign phase. */
-export type CampaignAssignment = {
+type CampaignAssignment = {
   name: string;
   slug: string;
   /** e.g. "Campaigns/dragon-heist". Null means World Lore (no campaign). */
@@ -216,7 +215,7 @@ export function startOrchestration(jobId: string): void {
  *  is a pure leak. The plan blob is deliberately left untouched — the
  *  orchestration state is the post-mortem, and `entityMap` records which
  *  notes did land. */
-export function failImportJob(
+function failImportJob(
   jobId: string,
   reason: string,
   extra: Record<string, unknown> = {},
@@ -278,7 +277,7 @@ export function resolveDmQuestion(jobId: string, reply: string): boolean {
 // still guarded by the in-process registries so it stays safe to call
 // more than once.
 
-export type ImportRecoveryReport = {
+type ImportRecoveryReport = {
   /** Jobs that died mid-phase and were flipped to `failed`. */
   interrupted: string[];
   /** Never-started uploads past the idle TTL, flipped to `cancelled`. */
@@ -289,7 +288,7 @@ export type ImportRecoveryReport = {
 
 /** True when an in-process worker currently owns this job. */
 function isWorkerRunning(jobId: string): boolean {
-  return isOrchestrationRunning(jobId) || isAnalyseRunning(jobId);
+  return isOrchestrationRunning(jobId);
 }
 
 /** Boot hook: resolve every job left in a non-terminal status.
