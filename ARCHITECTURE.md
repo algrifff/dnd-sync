@@ -116,10 +116,7 @@ Two independent layers:
 ## AI features
 
 There is no in-app AI chat; players reach Claude through an MCP
-connector built separately. The tool definitions in
-`server/src/lib/ai/tools.ts` (`campaign_list`, `entity_search`,
-`entity_create`, `entity_edit_sheet`, and the rest) are currently
-unreferenced outside their tests, kept for that connector to adopt.
+connector (`server/src/lib/mcp/tools.ts`).
 
 OpenAI is called directly through `server/src/lib/ai/openai.ts` for
 the import pipeline and PDF character-sheet import.

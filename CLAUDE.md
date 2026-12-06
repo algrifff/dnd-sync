@@ -124,30 +124,9 @@ There is no in-app AI chat. It was removed so players can reach Claude
 through an MCP connector instead (built separately). `OPENAI_API_KEY`
 still powers the import pipeline and PDF character-sheet import below.
 
-**AI tools** (`server/src/lib/ai/tools.ts#createTools`) have no
-production caller. Only tests import them: `ai/tools.test.ts`, plus
-`relations.test.ts` and `character-suggestions.test.ts`, which drive
-`entity_move` / `entity_change_kind`. The MCP connector does not use
-them (it has its own registry in `lib/mcp/tools.ts`). The code they
-share with live paths lives outside `ai/`: note body edits go through
-`lib/note-edits.ts#applyNoteEdit` (tested through its own interface in
-`note-edits.test.ts`) and folder/path rules through `lib/paths.ts`.
-`getToolsForRole` filters them per role: `dm` gets all 13, `player`
-loses the 4 GM-only ones below, and `viewer` additionally loses every
-mutating tool, leaving just `campaign_list` / `campaign_browse` /
-`entity_search` / `note_read`.
-- `campaign_list` — list registered campaigns (slug + name); `entity_create` only accepts these slugs
-- `campaign_browse` — list notes inside a campaign
-- `entity_search` — search before creating (prevent duplicates)
-- `entity_create` — create notes under existing campaigns only (characters, items, locations, lore)
-- `entity_edit_sheet` — update structured frontmatter fields (stats, HP, level)
-- `entity_edit_content` — append prose to note body
-- `note_read` — read full content + frontmatter of any note
-- `backlink_create` — add knowledge graph edges
-- `inventory_add` — add items to character sheet
-- `entity_move`, `entity_change_kind`, `note_write_section`, `session_finalize` (GM only)
+The MCP connector has its own tool registry in `lib/mcp/tools.ts`; the earlier in-app AI tool layer (`lib/ai/tools.ts`) was removed. Note body edits go through `lib/note-edits.ts#applyNoteEdit` and folder/path rules through `lib/paths.ts`.
 
-**Wrap-up** — the app does not generate it. A Player's own Claude reads `GET /api/sessions/wrap-up/context` (log + visible candidate Notes, flagged `recorded` when their History already links the Session) and submits `POST /api/sessions/wrap-up` (strict Zod `WrapUpSubmission`; a mention of a Note the caller cannot see is a 404). The closer reviews the pending proposal in the End of Session dialog; `POST /api/sessions/wrap-up/apply` adds History entries, creates new Notes, links the log, records the ticked Relationships and closes the Session. A proposal may carry `relations` (`{ from, relation, to, note? }`, each end a `mention` of the same submission by name or an `existing` Note path, `relation` from the shared `RELATION_TYPES`); an unresolvable one is `400 invalid_relation`, an existing end the caller cannot see is a 404, and apply (`acceptedRelations`) records one only when both ends landed, otherwise it comes back in `relationsSkipped`. `GET /api/sessions/wrap-up` also returns `similar`: for each mention that would create a new Note, up to 3 visible Notes with a same or close name (`lib/similar-names.ts`), computed on read. Apply accepts a `useExisting` decision (mention id to Note path) that lands the mention's History on that Note instead of creating a duplicate. A waiting proposal surfaces in the header (`WrapUpInbox`, polling `GET /api/sessions/wrap-up/pending` → `listPendingWrapUps`, visibility-gated); each entry links to the Session with `?review=1`, which opens the review dialog. Logic lives in `server/src/lib/wrap-up.ts`, whose interface is the whole flow (`readWrapUpContext`, `submitWrapUp`, `readWrapUpReview`, `applyWrapUp`, `endSession`): each checks the Session is visible and is a Session, and returns a result union the routes, the MCP tools and `session_finalize` map onto their output. `endSession` is the one close path (`mark-closed`, `session_finalize`) and, like apply, drops a pending proposal.
+**Wrap-up** — the app does not generate it. A Player's own Claude reads `GET /api/sessions/wrap-up/context` (log + visible candidate Notes, flagged `recorded` when their History already links the Session) and submits `POST /api/sessions/wrap-up` (strict Zod `WrapUpSubmission`; a mention of a Note the caller cannot see is a 404). The closer reviews the pending proposal in the End of Session dialog; `POST /api/sessions/wrap-up/apply` adds History entries, creates new Notes, links the log, records the ticked Relationships and closes the Session. A proposal may carry `relations` (`{ from, relation, to, note? }`, each end a `mention` of the same submission by name or an `existing` Note path, `relation` from the shared `RELATION_TYPES`); an unresolvable one is `400 invalid_relation`, an existing end the caller cannot see is a 404, and apply (`acceptedRelations`) records one only when both ends landed, otherwise it comes back in `relationsSkipped`. `GET /api/sessions/wrap-up` also returns `similar`: for each mention that would create a new Note, up to 3 visible Notes with a same or close name (`lib/similar-names.ts`), computed on read. Apply accepts a `useExisting` decision (mention id to Note path) that lands the mention's History on that Note instead of creating a duplicate. A waiting proposal surfaces in the header (`WrapUpInbox`, polling `GET /api/sessions/wrap-up/pending` → `listPendingWrapUps`, visibility-gated); each entry links to the Session with `?review=1`, which opens the review dialog. Logic lives in `server/src/lib/wrap-up.ts`, whose interface is the whole flow (`readWrapUpContext`, `submitWrapUp`, `readWrapUpReview`, `applyWrapUp`, `endSession`): each checks the Session is visible and is a Session, and returns a result union the routes, and the MCP tools map onto their output. `endSession` is the one close path (`mark-closed`) and, like apply, drops a pending proposal.
 
 **Import pipeline** — AI-assisted batch import of Markdown vaults ("Smart Import")
 1. Upload ZIP → `import-parse.ts` (structural parse), job status `uploaded`
@@ -225,7 +204,7 @@ whole flow over HTTP) and the MCP Inspector:
 | `server/src/lib/superadmin.ts` | `ADMIN_TOKEN` check for the `/admin/*` `__sa` cookie |
 | `server/src/lib/session.ts` | Session CRUD, CSRF, expiry cleanup |
 | `server/src/lib/notes.ts` | Note CRUD, backlink derivation, FTS sync |
-| `server/src/lib/create-note.ts` | `createNote` for `notes/create`, `sessions/create`, Wrap-up apply and the `entity_create` AI tool: seeded frontmatter (Character Sheet nested + legacy flat), insert with caller-chosen retry on a taken path, derived + folder index refresh. Import, folder indexes, duplicate, promote and campaign join still insert Notes themselves |
+| `server/src/lib/create-note.ts` | `createNote` for `notes/create`, `sessions/create`, Wrap-up apply: seeded frontmatter (Character Sheet nested + legacy flat), insert with caller-chosen retry on a taken path, derived + folder index refresh. Import, folder indexes, duplicate, promote and campaign join still insert Notes themselves |
 | `server/src/lib/groups.ts` | Worlds: `listWorldsForSession` (rail order plus role-gated `latestActivityAt` / `openSession`) and `setWorldOrder`, behind `GET /api/worlds` and `PUT /api/worlds/order`. `latestActivityAt` skips the caller's own writes by `notes.updated_by`, so every write that bumps `notes.updated_at` must also stamp `updated_by` with the acting user |
 | `server/src/app/world-rail.ts` | The worlds rail's client model: unread badges against the per-browser seen map, reorder, 1–9 shortcuts and remembered last pages, pure apart from its localStorage wrappers |
 | `server/src/lib/relations.ts` | Relationships: `addRelation` (plus its manual link), `addManualLink` / `removeLink` for plain links, `removeRelation`, visibility-gated `listRelations`, and the `repointRelations` / `deleteRelationsOf` helpers that `note-paths.ts` calls |
@@ -233,7 +212,6 @@ whole flow over HTTP) and the MCP Inspector:
 | `server/src/lib/note-permissions.ts` | `canEditDoc`, the one edit-rights rule shared by the collab server, the Connections panel and `/api/notes/relations` |
 | `server/src/app/api/notes/relations/route.ts` | `POST`/`DELETE` a Relationship or (`relation: 'link'`) a plain link between two Notes; needs `canEditDoc` on both, hidden Notes 404 first, audits `relation.add` / `relation.remove` |
 | `server/src/lib/unlinked-mentions.ts` | Unlinked mentions: Notes that name this Note's title or an alias as a whole word without linking to it. FTS finds candidates (`worldBodyPhraseMatch`), then a regex-free scan of the original text confirms the word and builds the snippet; read-only |
-| `server/src/lib/ai/tools.ts` | AI tool definitions; no production caller, only tests import them |
 | `server/src/lib/paths.ts` | `canonicalFolder` / `canonicalPath`: the folder a new note of each kind lands in (Wrap-up, Smart Import) |
 | `server/src/lib/home.ts` | Cross-world reads for Home (`/me`): `listOpenSessionsForUser` (newest open Session per World) and `listCharacterWorlds`. Every row spans all the user's Worlds and is gated by their role in that Note's own World |
 | `server/src/lib/wrap-up.ts` | Wrap-up: proposal shape, the one submission schema, candidate context, stale-checked idempotent apply, the one close path |
@@ -296,7 +274,6 @@ examples:
 - `md-to-pm.test.ts` — Markdown → ProseMirror conversion
 - `ratelimit.test.ts` — auth throttling
 - `migrations.test.ts` — schema migration invariants
-- `ai/tools.test.ts` — AI tool behaviour
 
 Pattern: AAA (Arrange → Act → Assert). Real in-memory SQLite — no DB mocking. No e2e tests yet.
 

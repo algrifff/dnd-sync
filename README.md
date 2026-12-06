@@ -197,7 +197,7 @@ Bun workspaces: `shared` and `server`. The `scripts/` folder holds one-off utili
 │       │   ├── campaign-index.ts
 │       │   ├── graph.ts
 │       │   ├── import-*.ts # Parse / analyse / apply pipeline
-│       │   └── ai/         # OpenAI client, import skills, tools (unreferenced until the MCP connector)
+│       │   └── ai/         # OpenAI client, import skills
 │       ├── collab/         # Hocuspocus server (web rich-text collab)
 │       └── middleware.ts
 │

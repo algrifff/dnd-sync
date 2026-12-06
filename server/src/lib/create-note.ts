@@ -1,7 +1,7 @@
 // Create one Note from the app: canonical Kind, Sheet seeded from the
 // template, the insert, and the derived indexes. Used by
 // `POST /api/notes/create`, `POST /api/sessions/create`, Wrap-up apply
-// (`lib/wrap-up.ts`) and the `entity_create` AI tool. Other paths still
+// (`lib/wrap-up.ts`). Other paths still
 // write Notes themselves: Smart Import and the manual import apply,
 // folder indexes (`index-notes.ts`), ingest, and the duplicate, promote
 // and campaign-join routes.
