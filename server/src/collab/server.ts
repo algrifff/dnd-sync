@@ -312,7 +312,7 @@ export type ServerWriteToken = {
  *
  *  Per-call tokens replace a per-path flag with a TTL, which leaked on early
  *  returns, mis-paired concurrent operations on one path, and expired inside
- *  long operations (import-apply's LLM merge). A WeakSet means an abandoned
+ *  long operations (an import write). A WeakSet means an abandoned
  *  token cannot grow the structure. Pinned on globalThis for the same
  *  per-bundle reason as `collabServer`. */
 const issuedTokens = (globalForCollab.__compendiumIssuedTokens ??=
