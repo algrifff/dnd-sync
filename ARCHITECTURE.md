@@ -127,9 +127,9 @@ the import pipeline and PDF character-sheet import.
 **Import pipeline** — batch import of an existing Markdown vault:
 
 ```
-upload .zip → import-parse → import-analyse → user reviews plan → import-apply
-   (raw)       (structural)   (LLM classify +    (UI)              (commit to DB)
-                              entity extract)
+upload .zip → import-parse → import-orchestrate
+   (raw)       (structural)   (assets → campaign → entities → quality,
+                               asking the DM when something is ambiguous)
 ```
 
 ## Tech stack

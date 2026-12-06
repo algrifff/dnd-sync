@@ -44,7 +44,7 @@ import {
 import { join, relative } from 'node:path';
 
 import { getDb } from '../../server/src/lib/db';
-import { writeNote } from '../../server/src/lib/import-apply';
+import { writeNote } from '../../server/src/lib/write-note';
 import { createWorld } from '../../server/src/lib/groups';
 import { ensureDefaultFolders } from '../../server/src/lib/tree';
 import { assetPath, sniffMime } from '../../server/src/lib/assets';

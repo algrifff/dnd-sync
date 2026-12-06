@@ -75,7 +75,7 @@ Key tables:
 | `characters` | Derived index from note frontmatter — re-derived on every save |
 | `session_notes` | Session status (open → closed) and the pending Wrap-up proposal (`wrap_up_json`) |
 | `character_suggestions` | Wrap-up Suggestions (story + inventory) held for a Character's Player until they accept or dismiss — never applied directly. Listed and resolved across every World the user belongs to (`/api/suggestions`, Home), so no current World is needed |
-| `import_jobs` | AI import pipeline state — `uploaded` → `orchestrating_assets` → `orchestrating_campaign` → `orchestrating_entities` → `orchestrating_quality` → `applied` on the live Smart Import path (can pause at `waiting_for_answer`); `parsing` → `analysing` → `ready` is the legacy manual-review path, still valid statuses but not driven by the current UI |
+| `import_jobs` | AI import pipeline state — `uploaded` → `orchestrating_assets` → `orchestrating_campaign` → `orchestrating_entities` → `orchestrating_quality` → `applied` on the live Smart Import path (can pause at `waiting_for_answer`); a resumed job returns to `ready` and is re-run through `/orchestrate`. `parsing` and `analysing` remain valid statuses but nothing sets them |
 | `assets` | Binary files (images etc.) deduplicated by content hash |
 | `note_links` | Graph edges between notes (backlinks) |
 | `note_relations` | Typed Relationships (v52): `from_path relation to_path` from the fixed list in `shared/src/schemas/relation.ts` (each type in one of `RELATION_GROUPS`, which the Orrery colours by), with the Session that established it. Authored, never derived: through a reviewed Wrap-up, or by hand on the Note page by someone who can edit both Notes (ADR 0003); only `lib/relations.ts` reads or writes it, and `lib/note-paths.ts` carries its rows through every rename/move/delete |
@@ -154,13 +154,7 @@ mutating tool, leaving just `campaign_list` / `campaign_browse` /
 2. `import-orchestrate.ts` runs the pipeline the UI actually drives (`ImportLauncher` calls `POST /api/import/[id]/orchestrate`): assets → campaign → entities → quality (`orchestrating_*` statuses), pausing to ask the DM a question via an in-process chat channel (`waiting_for_answer`, answered through `POST /api/import/[id]/answer`) when something's genuinely ambiguous
 3. Job lands as `applied`
 
-A separate manual-review path still exists in the codebase
-(`import-analyse.ts` → `plan_json` → `import-apply.ts` commits, behind
-`POST /api/import/[id]/analyse` / `/apply`). Nothing in the current UI
-calls `/analyse` — the vault settings page only drives `/orchestrate`.
-`/apply` is still called by the "Apply" button in
-`app/settings/import/[id]/ImportJobPanel.tsx`, reachable from the
-vault page's job list via `/settings/import/<id>`.
+`lib/write-note.ts` (`writeNote`, `commitAsset`) is the shared note/asset writer the pipeline, `create-note.ts` and `index-notes.ts` all use. The `ready` status is still valid: a resumed job lands there and is re-run through `/orchestrate`.
 
 ## MCP connector (Claude reads a world)
 
@@ -240,6 +234,7 @@ whole flow over HTTP) and the MCP Inspector:
 | `server/src/lib/similar-names.ts` | Name similarity: `nameTokens`, `findSimilarNotes` (visibility-gated; same name, close spelling, or one near-identical word; containment deliberately excluded) behind the new-Note warning and the Wrap-up `similar` field |
 | `server/src/lib/note-edits.ts` | Lossless PM-JSON edits: `addHistoryEntry`, `linkMention`, `applyNoteEdit`, whose collab-server dependency is the `LiveDocuments` seam (Hocuspocus adapter in prod, in-memory in tests) |
 | `server/src/lib/import-orchestrate.ts` | "Smart Import" — the multi-phase pipeline the vault UI actually drives (assets → campaign → entities → quality) |
+| `server/src/lib/write-note.ts` | `writeNote` (ingest + atomic note/link/tag write) and `commitAsset`, shared by import, `create-note.ts` and `index-notes.ts` |
 | `server/src/lib/assets.ts` | Content-addressed asset storage — hash/mime dedup, `deleteAsset()` reference-checked delete |
 | `server/src/lib/oauth.ts` | OAuth 2.1 authorization server for the MCP connector — clients (DCR + CIMD), hashed codes/tokens, PKCE, refresh rotation, bearer validation, revocation, prune |
 | `server/src/lib/oauth-authorize.ts` | Validates an authorization request; shared by the consent page and `POST /api/oauth/authorize` |

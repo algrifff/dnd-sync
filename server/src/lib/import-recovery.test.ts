@@ -1,7 +1,5 @@
 // H11 — import jobs must be durable across a process restart, and the
 // entities phase must not duplicate notes when a crashed run is retried.
-// M8 — the analyse token cap must refuse a call that would overrun it,
-// rather than noticing after the call has already been billed.
 //
 // Everything here runs against a real on-disk SQLite DB (setupTestDb)
 // and real ZIPs written to a temp dir. No mocking, and — importantly —
@@ -33,12 +31,6 @@ import {
   sweepStalledImportJobs,
   type OrchestrationState,
 } from './import-orchestrate';
-import {
-  estimateCallTokens,
-  hasTokenBudget,
-  runAnalyse,
-  type AnalyseStats,
-} from './import-analyse';
 
 // ── Fixtures ───────────────────────────────────────────────────────────
 
@@ -398,79 +390,6 @@ describe('entities phase checkpoint', () => {
     expect(getImportJob(jobId)!.status).toBe('applied');
     expect(getImportJob(jobId)!.rawZipPath).toBeNull();
     expect(existsSync(zipPath)).toBe(false);
-  });
-});
-
-// ══ 5. M8 — token budget is checked before the call ════════════════════
-
-describe('analyse token budget', () => {
-  it('estimates a call from its content size, erring high', () => {
-    // Empty note still costs prompt scaffolding + output reserve.
-    expect(estimateCallTokens(0)).toBeGreaterThan(1_000);
-    // A 300k-char note must estimate well above a naive 4 chars/token.
-    expect(estimateCallTokens(300_000)).toBeGreaterThan(300_000 / 4);
-    expect(estimateCallTokens(30_000)).toBeGreaterThan(estimateCallTokens(3_000));
-    expect(estimateCallTokens(-5)).toBe(estimateCallTokens(0));
-  });
-
-  it('refuses a call whose own cost would cross the cap', () => {
-    // Spent-so-far is under the cap — the old check would have allowed
-    // this — but the call itself does not fit.
-    expect(hasTokenBudget(490_000, 20_000, 500_000)).toBe(false);
-    expect(hasTokenBudget(490_000, 5_000, 500_000)).toBe(true);
-    expect(hasTokenBudget(0, 500_001, 500_000)).toBe(false);
-  });
-
-  it('stops the worker before it bills an over-budget call', async () => {
-    const job = createImportJob({
-      groupId: GROUP_ID,
-      createdBy: USER_ID,
-      rawZipPath: makeZip('budget-job', { 'Big.md': `# Big\n\n${'x'.repeat(40_000)}` }),
-    });
-    const plan = parseImportZip(getImportJob(job.id)!.rawZipPath!);
-    expect(plan.notes).toHaveLength(1);
-    updateImportJob(job.id, { plan });
-
-    // Budget is non-zero but far smaller than this note's estimate, so
-    // the pre-flight check must refuse it. Under the old "tokens spent so
-    // far" check, spent = 0 < cap and the call would go out (and, with no
-    // API key, come back as a hard failure).
-    const prev = process.env.IMPORT_MAX_TOKENS;
-    process.env.IMPORT_MAX_TOKENS = '5000';
-    try {
-      await runAnalyse(job.id, new AbortController().signal);
-    } finally {
-      if (prev === undefined) delete process.env.IMPORT_MAX_TOKENS;
-      else process.env.IMPORT_MAX_TOKENS = prev;
-    }
-
-    const stats = getImportJob(job.id)!.stats as AnalyseStats;
-    expect(stats.capHit).toBe(true);
-    expect(stats.callCount).toBe(0);
-    expect(stats.errors).toEqual([]);
-
-    const analysed = (getImportJob(job.id)!.plan as {
-      plannedNotes: Array<{ analyseStatus: string }>;
-    }).plannedNotes;
-    expect(analysed[0]!.analyseStatus).toBe('pending');
-  });
-
-  it('lets a call through when the budget genuinely covers it', async () => {
-    const job = createImportJob({
-      groupId: GROUP_ID,
-      createdBy: USER_ID,
-      rawZipPath: makeZip('roomy-job', { 'Small.md': '# Small\n' }),
-    });
-    updateImportJob(job.id, { plan: parseImportZip(getImportJob(job.id)!.rawZipPath!) });
-
-    await runAnalyse(job.id, new AbortController().signal);
-
-    // No API key, so the call fails — the point is that it was *attempted*
-    // rather than refused, proving the guard is not simply always-on.
-    const stats = getImportJob(job.id)!.stats as AnalyseStats;
-    expect(stats.capHit).toBe(false);
-    expect(stats.callCount).toBe(1);
-    expect(stats.errors).toHaveLength(1);
   });
 });
 

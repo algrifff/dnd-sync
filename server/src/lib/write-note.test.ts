@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { getDb } from './db';
-import { writeNote } from './import-apply';
+import { writeNote } from './write-note';
 import { setupTestDb, teardownTestDb } from './test-utils';
 import { createUser, DEFAULT_GROUP_ID } from './users';
 
