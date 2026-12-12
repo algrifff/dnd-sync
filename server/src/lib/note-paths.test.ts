@@ -575,3 +575,31 @@ describe('schema guard', () => {
     expect(pathColumns.filter((c) => !known.has(c)).sort()).toEqual([]);
   });
 });
+
+describe('renameNotes and a dragged Adventure Log position', () => {
+  const FROM = 'Campaigns/a/Adventure Log/Episode 3.md';
+  const order = (path: string): Value | undefined =>
+    getDb()
+      .query<{ sort_order: Value }, [string, string]>('SELECT sort_order FROM session_notes WHERE group_id = ? AND note_path = ?')
+      .get(G, path)?.sort_order;
+
+  beforeEach(() => {
+    resetWorld();
+    seedNote(FROM, { frontmatter: { kind: 'session' } });
+    insert('session_notes', { group_id: G, note_path: FROM, updated_at: 0, sort_order: 300 });
+  });
+
+  it('should keep the position when the Session is retitled in its own log', async () => {
+    const to = 'Campaigns/a/Adventure Log/Episode Three.md';
+    await renameNotes({ groupId: G, userId: USER, moves: [{ from: FROM, to }] });
+
+    expect(order(to)).toBe(300);
+  });
+
+  it('should drop the position when the Session moves to another log', async () => {
+    const to = 'Campaigns/b/Adventure Log/Episode 3.md';
+    await renameNotes({ groupId: G, userId: USER, moves: [{ from: FROM, to }] });
+
+    expect(order(to)).toBeNull();
+  });
+});

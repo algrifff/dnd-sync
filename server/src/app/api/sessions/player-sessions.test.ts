@@ -4,12 +4,15 @@ import type { NextRequest } from 'next/server';
 import { canEditDoc } from '@/lib/note-permissions';
 import { getDb } from '@/lib/db';
 import { deriveAllIndexes } from '@/lib/derive-indexes';
+import { visibilityFor } from '@/lib/notes';
 import { getSessionStatus } from '@/lib/sessions';
+import { buildTree, type TreeDir } from '@/lib/tree';
 import { setupTestDb, teardownTestDb } from '@/lib/test-utils';
 import { createUser, DEFAULT_GROUP_ID } from '@/lib/users';
 import { buildSessionCookies, createSession, type Session } from '@/lib/session';
 import { POST as createSessionNote } from './create/route';
 import { POST as markClosed } from './mark-closed/route';
+import { POST as reorderSession } from './reorder/route';
 
 let gm: Session;
 let player: Session;
@@ -97,7 +100,7 @@ describe('Players run Sessions', () => {
     expect(getSessionStatus(DEFAULT_GROUP_ID, path)).toBe('closed');
   });
 
-  it('names an untitled Session "Session <N>_<creator>_<date>" and counts up per campaign', async () => {
+  it('names an untitled Session "Session <N>" and counts up per campaign', async () => {
     getDb()
       .query('INSERT INTO campaigns (group_id, slug, name, folder_path, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(DEFAULT_GROUP_ID, 'brindle', 'Brindle', 'Campaigns/Brindle', Date.now());
@@ -119,8 +122,8 @@ describe('Players run Sessions', () => {
     }
 
     expect(titles).toEqual([
-      'Session 1_player-one_2026-10-01',
-      'Session 2_player-one_2026-10-08',
+      'Session 1',
+      'Session 2',
     ]);
   });
 
@@ -145,7 +148,7 @@ describe('Players run Sessions', () => {
       getDb()
         .query<{ title: string }, [string, string]>('SELECT title FROM notes WHERE group_id = ? AND path = ?')
         .get(DEFAULT_GROUP_ID, path)!.title,
-    ).toBe('Session 2_player-one_2026-10-01');
+    ).toBe('Session 2');
   });
 
   it("a Player still cannot edit another member's non-session Note", () => {
@@ -181,5 +184,75 @@ describe('Players run Sessions', () => {
     );
 
     expect(res.status).toBe(200);
+  });
+});
+
+describe('the Adventure Log order', () => {
+  const LOG = 'Campaigns/Dunmere/Adventure Log';
+
+  function seedLogSession(name: string): void {
+    const fm = { kind: 'session', campaigns: ['dunmere'] };
+    seedNote(`${LOG}/${name}.md`, gm.userId, fm);
+    getDb().query('UPDATE notes SET title = ? WHERE path = ?').run(name, `${LOG}/${name}.md`);
+    deriveAllIndexes({ groupId: DEFAULT_GROUP_ID, notePath: `${LOG}/${name}.md`, frontmatterJson: JSON.stringify(fm) });
+  }
+
+  function titles(): string[] {
+    let dir: TreeDir = buildTree(DEFAULT_GROUP_ID, { vis: visibilityFor('admin') }).root;
+    for (const name of ['Campaigns', 'Dunmere', 'Adventure Log']) {
+      dir = dir.children.find((c): c is TreeDir => c.kind === 'dir' && c.name === name)!;
+    }
+    return dir.children
+      .filter((c) => c.name !== 'index.md')
+      .map((c) => (c.kind === 'file' ? c.title : c.name));
+  }
+
+  async function reorder(as: Session, name: string, before: string | null): Promise<Response> {
+    return reorderSession(
+      post('http://localhost/api/sessions/reorder', as, {
+        path: `${LOG}/${name}.md`,
+        beforePath: before && `${LOG}/${before}.md`,
+      }),
+    );
+  }
+
+  beforeAll(() => {
+    getDb()
+      .query('INSERT INTO campaigns (group_id, slug, name, folder_path, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(DEFAULT_GROUP_ID, 'dunmere', 'Dunmere', 'Campaigns/Dunmere', Date.now());
+    for (const n of ['Episode 1 — Arrival', 'Episode 2 — The Mill', 'Episode 10 — Ashes']) seedLogSession(n);
+  });
+
+  it('lets a GM drag a Session, and a new Session continues the numbering at the bottom', async () => {
+    expect(titles()).toEqual(['Episode 1 — Arrival', 'Episode 2 — The Mill', 'Episode 10 — Ashes']);
+
+    expect((await reorder(gm, 'Episode 10 — Ashes', 'Episode 1 — Arrival')).status).toBe(200);
+    expect(titles()).toEqual(['Episode 10 — Ashes', 'Episode 1 — Arrival', 'Episode 2 — The Mill']);
+
+    const res = await createSessionNote(
+      post('http://localhost/api/sessions/create', player, { campaignSlug: 'dunmere', date: '2026-12-06' }),
+    );
+    expect(res.status).toBe(201);
+    expect(titles()).toEqual(['Episode 10 — Ashes', 'Episode 1 — Arrival', 'Episode 2 — The Mill', 'Episode 11']);
+  });
+
+  it('does not let a Player reorder the log', async () => {
+    const before = titles();
+
+    expect((await reorder(player, 'Episode 2 — The Mill', null)).status).toBe(403);
+    expect(titles()).toEqual(before);
+  });
+
+  it('404s a Session that is not in the same log', async () => {
+    seedNote('Campaigns/Dunmere/Places/Mill.md', gm.userId, { kind: 'location' });
+
+    const res = await reorderSession(
+      post('http://localhost/api/sessions/reorder', gm, {
+        path: `${LOG}/Episode 1 — Arrival.md`,
+        beforePath: 'Campaigns/Dunmere/Places/Mill.md',
+      }),
+    );
+
+    expect(res.status).toBe(404);
   });
 });

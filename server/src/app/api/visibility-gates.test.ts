@@ -120,6 +120,8 @@ const NOTE_PATH_ROUTES: NotePathRoute[] = [
     missingStatuses: [200, 403] },
   { file: 'sessions/mark-closed/route.ts', method: 'POST', target: 'session',
     call: (p) => ({ method: 'POST', url: '/api/sessions/mark-closed', body: { sessionPath: p } }) },
+  { file: 'sessions/reorder/route.ts', method: 'POST', target: 'session',
+    call: (p) => ({ method: 'POST', url: '/api/sessions/reorder', body: { path: p, beforePath: null } }) },
   { file: 'sessions/wrap-up/route.ts', method: 'GET', target: 'session',
     call: (p) => ({ method: 'GET', url: `/api/sessions/wrap-up?sessionPath=${encodeURIComponent(p)}` }) },
   { file: 'sessions/wrap-up/route.ts', method: 'POST', target: 'session',

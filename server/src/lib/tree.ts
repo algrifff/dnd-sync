@@ -3,6 +3,7 @@
 
 import { getDb } from './db';
 import { hiddenNotesSql, type Visibility } from './notes';
+import { compareOrdered, type Ordered } from './session-order';
 
 /** Default campaign-shaped folder skeleton seeded on first boot. Each
  *  entry is a folder path relative to the vault root; subfolders
@@ -106,15 +107,16 @@ function snapshotKey(groupId: string, variant: string): string {
   const row = getDb()
     .query<
       { u: number | null; n: number; m: number; s: number | null },
-      [string, string, string, string]
+      [string, string, string, string, string]
     >(
       `SELECT
          (SELECT COALESCE(MAX(updated_at), 0) FROM notes WHERE group_id = ?) AS u,
          (SELECT COUNT(*) FROM notes WHERE group_id = ?) AS n,
          (SELECT COUNT(*) FROM folder_markers WHERE group_id = ?) AS m,
-         (SELECT COALESCE(SUM(sort_order), 0) FROM campaigns WHERE group_id = ?) AS s`,
+         (SELECT COALESCE(SUM(sort_order), 0) FROM campaigns WHERE group_id = ?)
+           + (SELECT COALESCE(SUM(sort_order), 0) FROM session_notes WHERE group_id = ?) AS s`,
     )
-    .get(groupId, groupId, groupId, groupId);
+    .get(groupId, groupId, groupId, groupId, groupId);
   const u = row?.u ?? 0;
   const n = row?.n ?? 0;
   const m = row?.m ?? 0;
@@ -174,15 +176,14 @@ export function buildTree(
     campaignOrder.set(c.slug, c.sort_order);
   }
 
-  // Sessions keep chronological order whatever they're titled. Sheet
-  // edits bump notes.updated_at, so the snapshot key covers this too.
-  const sessions = new Map<string, SessionOrder>();
+  // Positions of Sessions someone has dragged in an Adventure Log.
+  const sessionOrder = new Map<string, number>();
   for (const s of getDb()
-    .query<{ note_path: string; session_date: string | null; session_number: number | null }, [string]>(
-      `SELECT note_path, session_date, session_number FROM session_notes WHERE group_id = ?`,
+    .query<{ note_path: string; sort_order: number }, [string]>(
+      `SELECT note_path, sort_order FROM session_notes WHERE group_id = ? AND sort_order IS NOT NULL`,
     )
     .all(groupId)) {
-    sessions.set(s.note_path, { date: s.session_date, number: s.session_number });
+    sessionOrder.set(s.note_path, s.sort_order);
   }
 
   const root: TreeDir = { kind: 'dir', name: '', path: '', system: false, children: [] };
@@ -196,7 +197,7 @@ export function buildTree(
     ensureFolder(root, path);
   }
 
-  sortTree(root, campaignOrder, sessions);
+  sortTree(root, campaignOrder, sessionOrder);
   const tree: Tree = { root, updatedAt: maxUpdated };
   // Bound the cache so an admin in many worlds doesn't grow it
   // forever. FIFO eviction by Map insertion order.
@@ -258,12 +259,10 @@ function insert(dir: TreeDir, segments: string[], fullPath: string, title: strin
   insert(child, segments.slice(1), fullPath, title);
 }
 
-type SessionOrder = { date: string | null; number: number | null };
-
 function sortTree(
   dir: TreeDir,
   campaignOrder: Map<string, number>,
-  sessions: Map<string, SessionOrder>,
+  sessionOrder: Map<string, number>,
 ): void {
   const isCampaignsRoot = dir.path === 'Campaigns';
   dir.children.sort((a, b) => {
@@ -282,45 +281,17 @@ function sortTree(
         return 1;
       }
     }
-    if (a.kind === 'file' && b.kind === 'file') {
-      const bySession = compareSessions(sessions.get(a.path), sessions.get(b.path));
-      if (bySession !== 0) return bySession;
-    }
     // Files sort by the label the sidebar shows, so a title edit in the
-    // note reorders it without renaming the path. `numeric` keeps
-    // "Session 9" ahead of "Session 10". The raw name breaks ties so
-    // "Lore" and "lore" keep a stable order.
-    return (
-      sortLabel(a).localeCompare(sortLabel(b), undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      }) || a.name.localeCompare(b.name)
-    );
+    // note reorders it without renaming the path.
+    return compareOrdered(ordered(a, sessionOrder), ordered(b, sessionOrder));
   });
-  for (const c of dir.children) if (c.kind === 'dir') sortTree(c, campaignOrder, sessions);
+  for (const c of dir.children) if (c.kind === 'dir') sortTree(c, campaignOrder, sessionOrder);
 }
 
-/** Sessions come before other notes. Unnumbered ones (older or imported)
- *  come first, by date; numbered ones follow, by number then date. New
- *  Sessions are numbered past every existing one, so they land last.
- *  Missing dates sort last within their group. 0 hands over to the
- *  title. Grouping on "has a number" keeps this a total order; mixing
- *  "date if both have one, else number" pairwise is not transitive. */
-function compareSessions(a: SessionOrder | undefined, b: SessionOrder | undefined): number {
-  if (!a || !b) return a ? -1 : b ? 1 : 0;
-  if ((a.number === null) !== (b.number === null)) return a.number === null ? -1 : 1;
-  return a.number === null
-    ? compareNullsLast(a.date, b.date)
-    : compareNullsLast(a.number, b.number) || compareNullsLast(a.date, b.date);
-}
-
-function compareNullsLast<T extends string | number>(a: T | null, b: T | null): number {
-  if (a === b) return 0;
-  if (a === null) return 1;
-  if (b === null) return -1;
-  return a < b ? -1 : 1;
-}
-
-function sortLabel(node: TreeDir | TreeFile): string {
-  return node.kind === 'file' ? node.title || node.name : node.name;
+function ordered(node: TreeDir | TreeFile, sessionOrder: Map<string, number>): Ordered {
+  return {
+    sortOrder: node.kind === 'file' ? (sessionOrder.get(node.path) ?? null) : null,
+    label: node.kind === 'file' ? node.title || node.name : node.name,
+    name: node.name,
+  };
 }

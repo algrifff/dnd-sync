@@ -14,7 +14,7 @@ type Phase = 'idle' | 'working' | 'error';
 // or the HTTP status.
 const ERROR_MESSAGES: Record<string, string> = {
   unknown_campaign: 'No active campaign found for this world.',
-  exists: 'A session for today already exists.',
+  exists: 'That session already exists.',
 };
 
 export function NewSessionButton({
