@@ -1160,6 +1160,15 @@ export const MIGRATIONS: readonly Migration[] = [
       DROP TABLE retired_drawings;
     `,
   },
+  {
+    version: 57,
+    description: 'session_notes.sort_order: manual Adventure Log order',
+    sql: `
+      -- NULL until someone drags the Session in the sidebar. Dragged
+      -- Sessions sort first by this; the rest follow by title.
+      ALTER TABLE session_notes ADD COLUMN sort_order INTEGER;
+    `,
+  },
 ];
 
 export function runMigrations(db: Database): void {

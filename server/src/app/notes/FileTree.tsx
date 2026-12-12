@@ -651,21 +651,21 @@ export function FileTree({
     [activePath, csrfToken, router, tree.updatedAt],
   );
 
-  const reorderCampaign = useCallback(
-    async (slug: string, beforeSlug: string | null): Promise<void> => {
+  const postReorder = useCallback(
+    async (url: string, body: unknown): Promise<void> => {
       setActionError(null);
       try {
-        const res = await fetch('/api/campaigns/reorder', {
+        const res = await fetch(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': csrfToken,
           },
-          body: JSON.stringify({ slug, beforeSlug }),
+          body: JSON.stringify(body),
         });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok || !body.ok) {
-          setActionError(body.error ?? `Reorder failed (HTTP ${res.status})`);
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.ok) {
+          setActionError(result.reason ?? result.error ?? `Reorder failed (HTTP ${res.status})`);
           return;
         }
         router.refresh();
@@ -675,6 +675,16 @@ export function FileTree({
       }
     },
     [csrfToken, router],
+  );
+  const reorderCampaign = useCallback(
+    (slug: string, beforeSlug: string | null) =>
+      postReorder('/api/campaigns/reorder', { slug, beforeSlug }),
+    [postReorder],
+  );
+  const reorderSession = useCallback(
+    (path: string, beforePath: string | null) =>
+      postReorder('/api/sessions/reorder', { path, beforePath }),
+    [postReorder],
   );
 
   // Clear the spinner once the refreshed tree (with the moved row at
@@ -882,23 +892,25 @@ export function FileTree({
       >
         {items.map((item) => {
           if (item.kind === 'gap') {
-            const isCampaignDrag =
-              !!dragging && dragging.kind === 'folder' && isCampaignRoot(dragging.path);
-            const gapKey = item.beforeSlug ?? '';
-            const isActive = isCampaignDrag && dragOverGap === gapKey;
-            // Suppress the gap above/below the dragged campaign — those
+            // A campaign gap takes a dragged campaign; a session gap takes
+            // a Session dragged from the same Adventure Log.
+            const fits =
+              dragging !== null &&
+              (item.scope === 'campaign'
+                ? dragging.kind === 'folder' && isCampaignRoot(dragging.path)
+                : dragging.kind === 'file' && parentPath(dragging.path) === item.parent);
+            const gapKey = item.key;
+            const isActive = fits && dragOverGap === gapKey;
+            // Suppress the gap directly above/below the dragged row — those
             // positions are no-ops and the indicator there is misleading.
-            const ownSlug = isCampaignDrag ? campaignRootSlug(dragging!.path) : null;
-            const allItems = items;
-            const idx = allItems.indexOf(item);
-            const next = allItems[idx + 1];
-            const prev = allItems[idx - 1];
+            const idx = items.indexOf(item);
+            const next = items[idx + 1];
+            const prev = items[idx - 1];
             const isOwnEdge =
-              isCampaignDrag &&
-              ownSlug !== null &&
-              ((next?.kind === 'dir' && next.path === `Campaigns/${ownSlug}`) ||
-                (prev?.kind === 'dir' && prev.path === `Campaigns/${ownSlug}`));
-            const accept = isCampaignDrag && !isOwnEdge;
+              fits &&
+              ((next !== undefined && next.kind !== 'gap' && next.path === dragging.path) ||
+                (prev !== undefined && prev.kind !== 'gap' && prev.path === dragging.path));
+            const accept = fits && !isOwnEdge;
             return (
               <li
                 key={item.key}
@@ -917,16 +929,21 @@ export function FileTree({
                   }
                 }}
                 onDrop={(e) => {
-                  if (!accept || !dragging || ownSlug === null) return;
+                  if (!accept || !dragging) return;
                   e.preventDefault();
                   e.stopPropagation();
-                  void reorderCampaign(ownSlug, item.beforeSlug);
+                  if (item.scope === 'campaign') {
+                    const ownSlug = campaignRootSlug(dragging.path);
+                    if (ownSlug !== null) void reorderCampaign(ownSlug, item.before);
+                  } else {
+                    void reorderSession(dragging.path, item.before);
+                  }
                   setDragging(null);
                   setDragOver(null);
                   setDragOverGap(null);
                 }}
               >
-                <div className={isCampaignDrag ? 'h-[10px] -my-[3px] relative' : 'h-0'}>
+                <div className={fits ? 'h-[10px] -my-[3px] relative' : 'h-0'}>
                   {isActive && (
                     <div className="pointer-events-none absolute inset-x-2 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[var(--wine)]" />
                   )}
@@ -1023,23 +1040,25 @@ type FlatRow =
   | { kind: 'dir'; key: string; name: string; path: string; depth: number; open: boolean; hasChildren: boolean; system: boolean; indexPath: string | null }
   | { kind: 'file'; key: string; name: string; path: string; title: string; depth: number }
   // Sibling-reorder drop zone, rendered between (and after) campaign
-  // roots inside the always-open Campaigns section. beforeSlug = the
-  // slug this gap is *above* (null = the trailing gap, drop = end).
-  | { kind: 'gap'; key: string; beforeSlug: string | null; depth: number };
+  // roots, and between the Sessions of an Adventure Log. `before` is
+  // what the gap sits above: a campaign slug or a Session path (null =
+  // the trailing gap, drop = end). `parent` is the folder it reorders.
+  | { kind: 'gap'; key: string; scope: 'campaign' | 'session'; parent: string; before: string | null; depth: number };
+
+const ADVENTURE_LOG = /^Campaigns\/[^/]+\/Adventure Log$/;
+
+function parentPath(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'));
+}
 
 function flatten(dir: TreeDir, openSet: Set<string>, depth: number): FlatRow[] {
   const out: FlatRow[] = [];
-  const isCampaignsRoot = dir.path === 'Campaigns';
+  const scope = dir.path === 'Campaigns' ? 'campaign' : ADVENTURE_LOG.test(dir.path) ? 'session' : null;
+  const gap = (before: string | null, key: string): FlatRow | null =>
+    scope && { kind: 'gap', key: `gap:${key}`, scope, parent: dir.path, before, depth };
   for (const child of dir.children) {
     if (child.kind === 'dir' && (child.path === 'Assets' || child.path.startsWith('Assets/'))) continue;
-    if (isCampaignsRoot && child.kind === 'dir') {
-      out.push({
-        kind: 'gap',
-        key: 'gap:before:' + child.path,
-        beforeSlug: child.name,
-        depth,
-      });
-    }
+    if (scope === 'campaign' && child.kind === 'dir') out.push(gap(child.name, child.path)!);
     if (child.kind === 'dir') {
       const isOpen = openSet.has(child.path);
       // Find a child index.md — it's the folder's "page" in Notion-style
@@ -1067,6 +1086,7 @@ function flatten(dir: TreeDir, openSet: Set<string>, depth: number): FlatRow[] {
       // Hide the folder's own index.md from the child list — it's reached
       // by clicking the parent folder row instead.
       if (/^index\.(md|canvas)$/i.test(child.name)) continue;
+      if (scope === 'session') out.push(gap(child.path, child.path)!);
       out.push({
         kind: 'file',
         key: 'file:' + child.path,
@@ -1077,10 +1097,9 @@ function flatten(dir: TreeDir, openSet: Set<string>, depth: number): FlatRow[] {
       });
     }
   }
-  if (isCampaignsRoot) {
-    // Trailing gap so users can drop a campaign at the end of the list.
-    out.push({ kind: 'gap', key: 'gap:end:Campaigns', beforeSlug: null, depth });
-  }
+  // Trailing gap so a row can be dropped at the end of the list.
+  const end = gap(null, `end:${dir.path}`);
+  if (end) out.push(end);
   return out;
 }
 

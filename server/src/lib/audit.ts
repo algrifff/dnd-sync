@@ -43,6 +43,7 @@ export type AuditAction =
   | 'db.wipe'
   | 'character.assign_player'
   | 'campaign.reorder'
+  | 'session.reorder'
   | 'campaign.destroy'
   | 'relation.add'
   | 'relation.remove';
