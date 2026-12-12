@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { cookies } from 'next/headers';
 
 const COOKIE = '__sa';
 const MAX_AGE = 8 * 3600; // 8 hours
@@ -16,6 +17,17 @@ export function isSuperAdmin(cookieHeader: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** isSuperAdmin for the current Server Component or Server Action request. */
+export async function hasSuperAdminCookie(): Promise<boolean> {
+  const jar = await cookies();
+  return isSuperAdmin(
+    jar
+      .getAll()
+      .map((c) => `${c.name}=${c.value}`)
+      .join('; '),
+  );
 }
 
 export function superAdminCookie(token: string): string {
