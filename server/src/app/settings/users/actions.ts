@@ -4,10 +4,9 @@
 // the super-admin cookie (__sa) — only accessible from /admin/users.
 
 import { randomBytes } from 'node:crypto';
-import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { CreateUserRequestSchema, UserRoleSchema } from '@compendium/shared';
-import { isSuperAdmin } from '@/lib/superadmin';
+import { hasSuperAdminCookie } from '@/lib/superadmin';
 import { logAudit } from '@/lib/audit';
 import { createUser, clearAllData, DEFAULT_GROUP_ID, deleteUserWithContent, revokeUser, setMemberRole } from '@/lib/users';
 
@@ -16,15 +15,6 @@ export type CreateUserResult =
   | { ok: false; error: string };
 
 export type RevokeUserResult = { ok: boolean; error?: string };
-
-async function requireSuperAdmin(): Promise<boolean> {
-  const jar = await cookies();
-  const cookieHeader = jar
-    .getAll()
-    .map((c) => `${c.name}=${c.value}`)
-    .join('; ');
-  return isSuperAdmin(cookieHeader);
-}
 
 function generatedPassword(): string {
   // 16 random bytes → 22-char base64url string.
@@ -35,7 +25,7 @@ export async function createUserAction(
   _prev: CreateUserResult | null,
   formData: FormData,
 ): Promise<CreateUserResult> {
-  if (!(await requireSuperAdmin())) return { ok: false, error: 'forbidden' };
+  if (!(await hasSuperAdminCookie())) return { ok: false, error: 'forbidden' };
 
   const password = generatedPassword();
   const parsed = CreateUserRequestSchema.safeParse({
@@ -76,7 +66,7 @@ export async function createUserAction(
 }
 
 export async function revokeUserAction(userId: string): Promise<RevokeUserResult> {
-  if (!(await requireSuperAdmin())) return { ok: false, error: 'forbidden' };
+  if (!(await hasSuperAdminCookie())) return { ok: false, error: 'forbidden' };
   const ok = revokeUser(userId, 'superadmin', DEFAULT_GROUP_ID);
   if (!ok) return { ok: false, error: 'user not found' };
   revalidatePath('/admin/users');
@@ -84,7 +74,7 @@ export async function revokeUserAction(userId: string): Promise<RevokeUserResult
 }
 
 export async function deleteUserWithContentAction(userId: string): Promise<RevokeUserResult> {
-  if (!(await requireSuperAdmin())) return { ok: false, error: 'forbidden' };
+  if (!(await hasSuperAdminCookie())) return { ok: false, error: 'forbidden' };
   deleteUserWithContent(userId, 'superadmin');
   revalidatePath('/admin/users');
   return { ok: true };
@@ -93,7 +83,7 @@ export async function deleteUserWithContentAction(userId: string): Promise<Revok
 export type SetRoleResult = { ok: true; role: 'admin' | 'editor' | 'viewer' } | { ok: false; error: string };
 
 export async function setUserRoleAction(userId: string, role: unknown): Promise<SetRoleResult> {
-  if (!(await requireSuperAdmin())) return { ok: false, error: 'forbidden' };
+  if (!(await hasSuperAdminCookie())) return { ok: false, error: 'forbidden' };
   const parsed = UserRoleSchema.safeParse(role);
   if (!parsed.success) return { ok: false, error: 'invalid_role' };
 
@@ -123,7 +113,7 @@ export async function setUserRoleAction(userId: string, role: unknown): Promise<
 }
 
 export async function clearDatabaseAction(): Promise<RevokeUserResult> {
-  if (!(await requireSuperAdmin())) return { ok: false, error: 'forbidden' };
+  if (!(await hasSuperAdminCookie())) return { ok: false, error: 'forbidden' };
   clearAllData();
   revalidatePath('/admin/users');
   return { ok: true };
