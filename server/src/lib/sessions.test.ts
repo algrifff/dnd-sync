@@ -80,4 +80,13 @@ describe('nextSessionNumber', () => {
 
     expect([next('viewer'), next('editor'), next('admin')]).toEqual([2, 3, 4]);
   });
+  it("should not count the campaign's own index page as a Session", () => {
+    seedSession(`${FOLDER}/index.md`, { campaigns: ['ashfall'], template: 'session' });
+    seedSession(`${FOLDER}/Adventure Log/a.md`, { campaigns: ['ashfall'], sheet: {} });
+
+    expect(next('admin')).toBe(2);
+    expect(getDb().query('SELECT note_path FROM session_notes').all()).toEqual([
+      { note_path: `${FOLDER}/Adventure Log/a.md` },
+    ]);
+  });
 });

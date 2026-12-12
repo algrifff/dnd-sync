@@ -31,7 +31,7 @@ const DELETE_OLD_FTS_ROW = `
                          END)
             AND path = old.path AND group_id = old.group_id;`;
 
-const MIGRATIONS: readonly Migration[] = [
+export const MIGRATIONS: readonly Migration[] = [
   {
     version: 1,
     description: 'initial schema: text_docs, binary_files, fts index',
@@ -1105,6 +1105,59 @@ const MIGRATIONS: readonly Migration[] = [
       -- NULL means "never placed": those worlds sort after placed ones,
       -- by name. Written only by PUT /api/worlds/order.
       ALTER TABLE group_members ADD COLUMN sort_order INTEGER;
+    `,
+  },
+  {
+    version: 55,
+    description: 'notes: folder index pages are never Sessions',
+    sql: `
+      -- An early import gave each campaign's index.md the session template,
+      -- so every campaign listed itself as an Open Session and inflated
+      -- the next Session number.
+      DELETE FROM session_notes
+       WHERE note_path LIKE '%/index.md';
+      UPDATE notes
+         SET frontmatter_json = json_set(
+               CASE WHEN json_extract(frontmatter_json, '$.template') = 'session'
+                    THEN json_remove(frontmatter_json, '$.template')
+                    ELSE frontmatter_json END,
+               '$.kind', 'note')
+       WHERE path LIKE '%/index.md'
+         AND json_extract(frontmatter_json, '$.kind') = 'session';
+    `,
+  },
+  {
+    version: 56,
+    description: 'notes: remove the retired Excalidraw drawings and their section',
+    sql: `
+      -- The Excalidraw canvas was retired; these notes have no body and
+      -- their drawing data can no longer be shown.
+      CREATE TEMP TABLE retired_drawings AS
+        SELECT group_id, path FROM notes
+         WHERE json_extract(frontmatter_json, '$.kind') = 'excalidraw'
+            OR path LIKE 'Excalidraw/%';
+      DELETE FROM note_links WHERE EXISTS (
+        SELECT 1 FROM retired_drawings r
+         WHERE r.group_id = note_links.group_id
+           AND r.path IN (note_links.from_path, note_links.to_path));
+      DELETE FROM note_relations WHERE EXISTS (
+        SELECT 1 FROM retired_drawings r
+         WHERE r.group_id = note_relations.group_id
+           AND r.path IN (note_relations.from_path, note_relations.to_path));
+      DELETE FROM aliases WHERE EXISTS (
+        SELECT 1 FROM retired_drawings r
+         WHERE r.group_id = aliases.group_id AND r.path = aliases.path);
+      DELETE FROM tags WHERE EXISTS (
+        SELECT 1 FROM retired_drawings r
+         WHERE r.group_id = tags.group_id AND r.path = tags.path);
+      DELETE FROM notes WHERE EXISTS (
+        SELECT 1 FROM retired_drawings r
+         WHERE r.group_id = notes.group_id AND r.path = notes.path);
+      DELETE FROM folder_markers
+       WHERE path = 'Excalidraw' OR path LIKE 'Excalidraw/%';
+      UPDATE groups SET features_json = json_remove(features_json, '$.excalidraw')
+       WHERE json_extract(features_json, '$.excalidraw') IS NOT NULL;
+      DROP TABLE retired_drawings;
     `,
   },
 ];

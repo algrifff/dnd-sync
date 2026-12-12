@@ -132,12 +132,6 @@ function getContextualOptions(folderPath: string | undefined, isWorldOwner: bool
   if (/^Campaigns\/[^/]+\/Creatures(\/|$)/.test(folderPath))     return { kinds: ['monster', 'folder'], isUpload: false };
   if (/^Campaigns\/[^/]+\/Quests(\/|$)/.test(folderPath))        return { kinds: ['quest', 'folder'],   isUpload: false };
 
-  // Retired Excalidraw section: the server rejects new paths under it,
-  // so offer nothing; its notes can still be moved out or deleted.
-  if (folderPath === 'Excalidraw' || folderPath.startsWith('Excalidraw/')) {
-    return { kinds: [], isUpload: false };
-  }
-
   // World Lore section
   if (folderPath === 'World Lore') {
     return { kinds: ['page', 'folder'], isUpload: false };

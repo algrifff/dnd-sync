@@ -6,7 +6,9 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { getDb } from './db';
-import { LATEST_SCHEMA_VERSION } from './migrations';
+import { Database as BunDatabase } from 'bun:sqlite';
+import type { Database } from './db';
+import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from './migrations';
 import { setupTestDb, teardownTestDb } from './test-utils';
 
 beforeAll(() => setupTestDb());
@@ -79,5 +81,68 @@ describe('migration v53 — legacy text_docs / binary_files are gone', () => {
       .map((r) => r.name);
 
     expect(leftovers).toEqual([]);
+  });
+});
+
+describe('migrations v55 and v56 on a world built before them', () => {
+  function worldAtV54(): BunDatabase {
+    const db = new BunDatabase(':memory:');
+    db.exec('CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
+    for (const m of MIGRATIONS.filter((m) => m.version <= 54)) {
+      db.exec(m.sql);
+      db.query('INSERT INTO schema_version VALUES (?, 0)').run(m.version);
+    }
+    return db;
+  }
+
+  function seedNote(db: BunDatabase, path: string, fm: Record<string, unknown>): void {
+    db.query(
+      `INSERT INTO notes (id, group_id, path, content_json, content_text, frontmatter_json, updated_at)
+       VALUES (?, 'g1', ?, '{}', '', ?, 0)`,
+    ).run(path, path, JSON.stringify(fm));
+  }
+
+  function kindOf(db: BunDatabase, path: string): { kind: string | null; template: string | null } | null {
+    return db
+      .query<{ kind: string | null; template: string | null }, [string]>(
+        `SELECT json_extract(frontmatter_json, '$.kind') AS kind,
+                json_extract(frontmatter_json, '$.template') AS template
+           FROM notes WHERE path = ?`,
+      )
+      .get(path);
+  }
+
+  it('should turn a campaign index that claims to be a Session into a plain page and drop its Session row', () => {
+    const db = worldAtV54();
+    seedNote(db, 'Campaigns/ashfall/index.md', { kind: 'session', template: 'session', status: 'completed' });
+    seedNote(db, 'Campaigns/ashfall/Adventure Log/Session 1.md', { kind: 'session', template: 'session' });
+    db.exec(`INSERT INTO session_notes (group_id, note_path, updated_at) VALUES
+               ('g1', 'Campaigns/ashfall/index.md', 0),
+               ('g1', 'Campaigns/ashfall/Adventure Log/Session 1.md', 0)`);
+
+    runMigrations(db as unknown as Database);
+
+    expect(kindOf(db, 'Campaigns/ashfall/index.md')).toEqual({ kind: 'note', template: null });
+    expect(kindOf(db, 'Campaigns/ashfall/Adventure Log/Session 1.md')).toEqual({ kind: 'session', template: 'session' });
+    expect(db.query('SELECT note_path FROM session_notes').all()).toEqual([
+      { note_path: 'Campaigns/ashfall/Adventure Log/Session 1.md' },
+    ]);
+  });
+
+  it('should remove Excalidraw drawings, their links, the section folder and the feature flag', () => {
+    const db = worldAtV54();
+    seedNote(db, 'Excalidraw/Drawing 1.md', { kind: 'excalidraw' });
+    seedNote(db, 'World Lore/Gods.md', { kind: 'lore' });
+    db.exec(`INSERT INTO note_links (group_id, from_path, to_path) VALUES ('g1', 'World Lore/Gods.md', 'Excalidraw/Drawing 1.md');
+             INSERT INTO folder_markers (group_id, path, created_at) VALUES ('g1', 'Excalidraw', 0), ('g1', 'World Lore', 0);
+             INSERT INTO groups (id, name, created_at, features_json) VALUES ('g1', 'W', 0, '{"excalidraw":false,"other":true}');`);
+
+    runMigrations(db as unknown as Database);
+
+    expect(db.query('SELECT path FROM notes').all()).toEqual([{ path: 'World Lore/Gods.md' }]);
+    expect(db.query('SELECT COUNT(*) AS n FROM note_links').get()).toEqual({ n: 0 });
+    expect(db.query('SELECT path FROM folder_markers').all()).toEqual([{ path: 'World Lore' }]);
+    expect(db.query("SELECT features_json FROM groups WHERE id = 'g1'").get()).toEqual({ features_json: '{"other":true}' });
+    expect(db.query("SELECT COUNT(*) AS n FROM notes_fts WHERE notes_fts MATCH 'Drawing'").get()).toEqual({ n: 0 });
   });
 });
