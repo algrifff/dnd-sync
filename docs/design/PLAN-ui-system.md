@@ -11,8 +11,9 @@ Companion documents:
   today: 237 hand-written buttons, 12 dialogs, no tokens beyond colour.
 - [`plan-inputs/demo-components.md`](plan-inputs/demo-components.md) catalogues the click-through
   demo: every visual element, its classes and where near-duplicates disagree.
-- [`plan-inputs/demo-audit.md`](plan-inputs/demo-audit.md) lists the demo's layout defects with
-  `D-*` IDs.
+- [`plan-inputs/demo-audit.md`](plan-inputs/demo-audit.md) lists the demo's layout defects: 42
+  open (16 high) and one fixed, each with a `D-*` ID, measured evidence and the component that owns
+  the fix. Most land between 1200 and 1440 px, where fixed side columns meet the one breakpoint.
 
 ## 1. Goal
 
@@ -367,6 +368,8 @@ A page is done when:
 - [ ] Its visual baseline is recorded and matches the demo shot within the agreed differences, which
       are listed in the PR.
 - [ ] Keyboard alone can reach and operate every control, in a sensible order.
+- [ ] Every `demo-audit.md` defect on this page is closed in the component that owns it, and the PR
+      lists the IDs.
 
 ### Phase 6: lock it in
 
