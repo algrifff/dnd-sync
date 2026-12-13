@@ -34,6 +34,12 @@ import { slugify } from '@/lib/slugify';
 
 export type EntityKind = KindInput;
 
+/** The folder holding `path`, "" for a top-level note. */
+export function parentFolder(path: string): string {
+  const i = path.lastIndexOf('/');
+  return i < 0 ? '' : path.slice(0, i);
+}
+
 export function canonicalFolder(opts: {
   kind: EntityKind;
   campaignSlug?: string | undefined;

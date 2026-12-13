@@ -102,21 +102,22 @@ function snapshotKey(groupId: string, variant: string): string {
   // Single round-trip: max(updated_at) + count over notes + count
   // over folder_markers + sum of campaign sort_order. Captures every
   // input that buildTree's SELECTs read. ~1ms even on large worlds.
-  // sort_order is summed so a reorder bumps the key without anyone
-  // having to touch updated_at on a note.
+  // Campaign sort_order is summed so a reorder bumps the key; a Session
+  // drag only permutes positions, so session_notes.updated_at covers it.
   const row = getDb()
     .query<
       { u: number | null; n: number; m: number; s: number | null },
-      [string, string, string, string, string]
+      [string, string, string, string, string, string]
     >(
       `SELECT
-         (SELECT COALESCE(MAX(updated_at), 0) FROM notes WHERE group_id = ?) AS u,
+         (SELECT COALESCE(MAX(updated_at), 0) FROM notes WHERE group_id = ?)
+           + (SELECT COALESCE(MAX(updated_at), 0) FROM session_notes WHERE group_id = ?) AS u,
          (SELECT COUNT(*) FROM notes WHERE group_id = ?) AS n,
          (SELECT COUNT(*) FROM folder_markers WHERE group_id = ?) AS m,
          (SELECT COALESCE(SUM(sort_order), 0) FROM campaigns WHERE group_id = ?)
            + (SELECT COALESCE(SUM(sort_order), 0) FROM session_notes WHERE group_id = ?) AS s`,
     )
-    .get(groupId, groupId, groupId, groupId, groupId);
+    .get(groupId, groupId, groupId, groupId, groupId, groupId);
   const u = row?.u ?? 0;
   const n = row?.n ?? 0;
   const m = row?.m ?? 0;

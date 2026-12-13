@@ -15,6 +15,7 @@ import { getDb } from './db';
 import { hiddenNotesSql, type Visibility } from './notes';
 import { compareOrdered, nextSessionName } from './session-order';
 import { slugify } from './slugify';
+import { parentFolder } from './paths';
 
 export type SessionStatus = 'open' | 'closed';
 
@@ -136,88 +137,100 @@ export function deriveSessionFromFrontmatter(opts: {
  *  A Session belongs to the campaign by slug or by living under its
  *  folder: imported notes often name the campaign in `campaigns:` by
  *  display name, which slugifies to something other than the slug. */
-export function nextSessionNumber(opts: {
-  groupId: string;
-  campaignSlug: string;
-  folderPath: string;
-  vis: Visibility;
-}): number {
-  const underFolder = `${escapeLike(opts.folderPath)}/%`;
-  const row = getDb()
-    .query<{ n: number }, [string, string, string]>(
-      `SELECT MAX(COALESCE(MAX(s.session_number), 0), COUNT(*)) AS n
-         FROM session_notes s
-         JOIN notes n ON n.group_id = s.group_id AND n.path = s.note_path
-        WHERE s.group_id = ?
-          AND (s.campaign_slug = ? OR s.note_path LIKE ? ESCAPE '\\')
-          ${hiddenNotesSql('n', opts.vis)}`,
-    )
-    .get(opts.groupId, opts.campaignSlug, underFolder);
-  return (row?.n ?? 0) + 1;
+export function nextSessionNumber(opts: CampaignScope): number {
+  return numberFloor(visibleCampaignSessions(opts));
 }
 
 /** Title and number for the next Session in a campaign: one past the
  *  highest-numbered title the caller can see, in that title's style
  *  ("Episode 25 — The Maze" → "Episode 26"), never below
  *  `nextSessionNumber`. */
-export function nextSession(opts: {
-  groupId: string;
-  campaignSlug: string;
-  folderPath: string;
-  vis: Visibility;
-}): { title: string; number: number } {
-  const underFolder = `${escapeLike(opts.folderPath)}/%`;
-  const titles = getDb()
-    .query<{ title: string }, [string, string, string]>(
-      `SELECT n.title FROM session_notes s
+export function nextSession(opts: CampaignScope): { title: string; number: number } {
+  const sessions = visibleCampaignSessions(opts);
+  return nextSessionName(
+    sessions.map((s) => s.title),
+    numberFloor(sessions),
+  );
+}
+
+type CampaignScope = { groupId: string; campaignSlug: string; folderPath: string; vis: Visibility };
+type CampaignSession = { title: string; session_number: number | null };
+
+function visibleCampaignSessions(opts: CampaignScope): CampaignSession[] {
+  return getDb()
+    .query<CampaignSession, [string, string, string]>(
+      `SELECT n.title, s.session_number FROM session_notes s
          JOIN notes n ON n.group_id = s.group_id AND n.path = s.note_path
         WHERE s.group_id = ?
           AND (s.campaign_slug = ? OR s.note_path LIKE ? ESCAPE '\\')
           ${hiddenNotesSql('n', opts.vis)}`,
     )
-    .all(opts.groupId, opts.campaignSlug, underFolder)
-    .map((r) => r.title);
-  return nextSessionName(titles, nextSessionNumber(opts));
+    .all(opts.groupId, opts.campaignSlug, `${escapeLike(opts.folderPath)}/%`);
 }
 
-type LogEntry = { path: string; sortOrder: number | null };
+function numberFloor(sessions: readonly CampaignSession[]): number {
+  return Math.max(sessions.length, ...sessions.map((s) => s.session_number ?? 0)) + 1;
+}
 
-/** The Sessions directly inside `folder`, in sidebar order. Hidden ones
- *  are included: positions are shared by everyone in the World. */
-function listLog(groupId: string, folder: string): LogEntry[] {
+type FolderEntry = { path: string; sortOrder: number | null; isSession: boolean };
+
+/** Every Note directly inside `folder`, in sidebar order, flagged when it
+ *  is a Session. Hidden ones are included: positions are shared by
+ *  everyone in the World. */
+function listFolder(groupId: string, folder: string): FolderEntry[] {
   const prefix = escapeLike(folder);
   return getDb()
-    .query<{ path: string; title: string; sort_order: number | null }, [string, string, string]>(
-      `SELECT n.path, n.title, s.sort_order FROM session_notes s
-         JOIN notes n ON n.group_id = s.group_id AND n.path = s.note_path
-        WHERE s.group_id = ?
-          AND s.note_path LIKE ? ESCAPE '\\' AND s.note_path NOT LIKE ? ESCAPE '\\'`,
+    .query<
+      { path: string; title: string; sort_order: number | null; is_session: number },
+      [string, string, string]
+    >(
+      `SELECT n.path, n.title, s.sort_order, s.note_path IS NOT NULL AS is_session
+         FROM notes n
+         LEFT JOIN session_notes s ON s.group_id = n.group_id AND s.note_path = n.path
+        WHERE n.group_id = ?
+          AND n.path LIKE ? ESCAPE '\\' AND n.path NOT LIKE ? ESCAPE '\\'`,
     )
     .all(groupId, `${prefix}/%`, `${prefix}/%/%`)
     .map((r) => {
       const name = r.path.slice(folder.length + 1);
-      return { path: r.path, sortOrder: r.sort_order, ordered: { sortOrder: r.sort_order, label: r.title || name, name } };
+      const entry = { path: r.path, sortOrder: r.sort_order, isSession: r.is_session === 1 };
+      return { entry, ordered: { sortOrder: r.sort_order, label: r.title || name, name } };
     })
     .sort((a, b) => compareOrdered(a.ordered, b.ordered))
-    .map(({ path, sortOrder }) => ({ path, sortOrder }));
+    .map(({ entry }) => entry);
 }
 
 /** Moves the Session at `path` to just above `beforePath` in its own
  *  Adventure Log (`null` = the bottom), and pins the whole log to that
- *  order. False when either Session is not in that log. */
+ *  order. `beforePath` may be another Note in the log, such as a recap:
+ *  the Session then lands above the next Session below it. False when
+ *  either is not in that log. */
 export function moveSessionBefore(groupId: string, path: string, beforePath: string | null): boolean {
   const folder = parentFolder(path);
   const db = getDb();
   let moved = false;
   db.transaction(() => {
-    const log = listLog(groupId, folder);
-    if (!log.some((e) => e.path === path)) return;
-    const rest = log.filter((e) => e.path !== path);
-    const at = beforePath === null ? rest.length : rest.findIndex((e) => e.path === beforePath);
-    if (at < 0) return;
-    rest.splice(at, 0, { path, sortOrder: null });
-    const update = db.query('UPDATE session_notes SET sort_order = ? WHERE group_id = ? AND note_path = ?');
-    rest.forEach((e, i) => update.run((i + 1) * 100, groupId, e.path));
+    const files = listFolder(groupId, folder);
+    if (!files.some((e) => e.isSession && e.path === path)) return;
+    let before: string | null = null;
+    if (beforePath !== null) {
+      const at = files.findIndex((e) => e.path === beforePath);
+      if (at < 0) return;
+      before = files.slice(at).find((e) => e.isSession && e.path !== path)?.path ?? null;
+    }
+    const rest = files.filter((e) => e.isSession && e.path !== path);
+    rest.splice(before === null ? rest.length : rest.findIndex((e) => e.path === before), 0, {
+      path,
+      sortOrder: null,
+      isSession: true,
+    });
+    // A drag only permutes the log's positions, so updated_at is what
+    // tells the cached tree (tree.ts#snapshotKey) the order changed.
+    const update = db.query(
+      'UPDATE session_notes SET sort_order = ?, updated_at = ? WHERE group_id = ? AND note_path = ?',
+    );
+    const now = Date.now();
+    rest.forEach((e, i) => update.run((i + 1) * 100, now, groupId, e.path));
     moved = true;
   })();
   return moved;
@@ -227,8 +240,8 @@ export function moveSessionBefore(groupId: string, path: string, beforePath: str
  *  reordered needs a position for that; elsewhere the next number in the
  *  title already sorts last. */
 export function placeSessionLast(groupId: string, path: string): void {
-  const log = listLog(groupId, parentFolder(path));
-  const last = Math.max(...log.filter((e) => e.path !== path).map((e) => e.sortOrder ?? -Infinity));
+  const log = listFolder(groupId, parentFolder(path)).filter((e) => e.isSession && e.path !== path);
+  const last = Math.max(...log.map((e) => e.sortOrder ?? -Infinity));
   if (last === -Infinity) return;
   getDb()
     .query('UPDATE session_notes SET sort_order = ? WHERE group_id = ? AND note_path = ?')
@@ -236,10 +249,6 @@ export function placeSessionLast(groupId: string, path: string): void {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────
-
-function parentFolder(path: string): string {
-  return path.slice(0, path.lastIndexOf('/'));
-}
 
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
