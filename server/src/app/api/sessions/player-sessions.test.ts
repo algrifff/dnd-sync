@@ -6,7 +6,8 @@ import { getDb } from '@/lib/db';
 import { deriveAllIndexes } from '@/lib/derive-indexes';
 import { visibilityFor } from '@/lib/notes';
 import { getSessionStatus } from '@/lib/sessions';
-import { buildTree, type TreeDir } from '@/lib/tree';
+import { buildTree, type TreeDir, type TreeFile } from '@/lib/tree';
+import { slugify } from '@/lib/slugify';
 import { setupTestDb, teardownTestDb } from '@/lib/test-utils';
 import { createUser, DEFAULT_GROUP_ID } from '@/lib/users';
 import { buildSessionCookies, createSession, type Session } from '@/lib/session';
@@ -197,14 +198,16 @@ describe('the Adventure Log order', () => {
     deriveAllIndexes({ groupId: DEFAULT_GROUP_ID, notePath: `${LOG}/${name}.md`, frontmatterJson: JSON.stringify(fm) });
   }
 
-  function titles(): string[] {
+  function logFiles(): TreeFile[] {
     let dir: TreeDir = buildTree(DEFAULT_GROUP_ID, { vis: visibilityFor('admin') }).root;
     for (const name of ['Campaigns', 'Dunmere', 'Adventure Log']) {
       dir = dir.children.find((c): c is TreeDir => c.kind === 'dir' && c.name === name)!;
     }
-    return dir.children
-      .filter((c) => c.name !== 'index.md')
-      .map((c) => (c.kind === 'file' ? c.title : c.name));
+    return dir.children.filter((c): c is TreeFile => c.kind === 'file' && c.name !== 'index.md');
+  }
+
+  function titles(): string[] {
+    return logFiles().map((f) => f.title);
   }
 
   async function reorder(as: Session, name: string, before: string | null): Promise<Response> {
@@ -236,6 +239,18 @@ describe('the Adventure Log order', () => {
     expect(titles()).toEqual(['Episode 10 — Ashes', 'Episode 1 — Arrival', 'Episode 2 — The Mill', 'Episode 11']);
   });
 
+  it('shows every later drag too, not just the first', async () => {
+    const order = titles();
+    const paths = logFiles().map((f) => f.path);
+
+    const res = await reorderSession(
+      post('http://localhost/api/sessions/reorder', gm, { path: paths.at(-1), beforePath: paths[0] }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(titles()).toEqual([order.at(-1)!, ...order.slice(0, -1)]);
+  });
+
   it('does not let a Player reorder the log', async () => {
     const before = titles();
 
@@ -254,5 +269,30 @@ describe('the Adventure Log order', () => {
     );
 
     expect(res.status).toBe(404);
+  });
+
+  it('drops a Session above a recap onto the Session after it, here the bottom', async () => {
+    seedNote(`${LOG}/Recap.md`, gm.userId, { kind: 'note' });
+    const [first, ...others] = logFiles().filter((f) => f.name !== 'Recap.md');
+
+    const res = await reorderSession(
+      post('http://localhost/api/sessions/reorder', gm, { path: first!.path, beforePath: `${LOG}/Recap.md` }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(titles()).toEqual([...others.map((f) => f.title), first!.title, `${LOG}/Recap.md`]);
+  });
+
+  it("skips a number a GM's Secret Session already holds instead of a 409", async () => {
+    // The log the Player can see ends at Episode 11, so they would get 12.
+    seedNote(`${LOG}/${slugify('Episode 12')}.md`, gm.userId, { kind: 'session' }, { dmOnly: true });
+
+    const res = await createSessionNote(
+      post('http://localhost/api/sessions/create', player, { campaignSlug: 'dunmere', date: '2026-12-13' }),
+    );
+
+    expect(res.status).toBe(201);
+    const { path } = (await res.json()) as { path: string };
+    expect(path).toBe(`${LOG}/${slugify('Episode 13')}.md`);
   });
 });

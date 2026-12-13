@@ -26,6 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb, isUniqueConstraintError } from './db';
 import { slugify } from './slugify';
+import { parentFolder } from './paths';
 import { closeDocumentConnections } from '../collab/server';
 import { findWikilinkLinkers, rewriteWikilinksForLinkers, type Rename } from './move-rewrite';
 import { deriveFolderIndexesFor } from './campaign-index';
@@ -123,7 +124,7 @@ export async function renameNotes(opts: {
         carryPath(groupId, m.from, m.to);
         // A dragged position means nothing in another Adventure Log; the
         // Session joins the new one at the bottom.
-        if (!folder && parentOf(m.from) !== parentOf(m.to)) {
+        if (!folder && parentFolder(m.from) !== parentFolder(m.to)) {
           db.query('UPDATE session_notes SET sort_order = NULL WHERE group_id = ? AND note_path = ?')
             .run(groupId, m.to);
         }
@@ -473,8 +474,4 @@ function noteExists(groupId: string, path: string): boolean {
       .query<{ n: number }, [string, string]>('SELECT COUNT(*) AS n FROM notes WHERE group_id = ? AND path = ?')
       .get(groupId, path)?.n === 1
   );
-}
-
-function parentOf(path: string): string {
-  return path.slice(0, path.lastIndexOf('/'));
 }

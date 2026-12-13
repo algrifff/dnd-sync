@@ -22,7 +22,8 @@ import { getDb } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createNote } from '@/lib/create-note';
 import { nextSession, placeSessionLast } from '@/lib/sessions';
-import { visibilityFor } from '@/lib/notes';
+import { nextSessionName } from '@/lib/session-order';
+import { loadNote, visibilityFor } from '@/lib/notes';
 import { slugify } from '@/lib/slugify';
 
 export const dynamic = 'force-dynamic';
@@ -61,15 +62,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   // createNote runs synchronously through deriveAllIndexes, so on the
   // single server process no other create can read session_notes between
   // this number and the row that records it.
-  const next = nextSession({
+  let next = nextSession({
     groupId: session.currentGroupId,
     campaignSlug: body.campaignSlug,
     folderPath: campaign.folder_path,
     vis: visibilityFor(session.role),
   });
+  const pathFor = (title: string): string =>
+    `${campaign.folder_path}/Adventure Log/${slugify(title) || body.date}.md`;
+  // The next title only counts Sessions the caller can see, so a GM's
+  // Secret "Episode 26" can already hold its path. A name we picked moves
+  // on to the next free number instead of a 409 naming the hidden note.
+  if (!body.title) {
+    while (loadNote(session.currentGroupId, pathFor(next.title))) {
+      next = nextSessionName([next.title], next.number + 1);
+    }
+  }
   const sessionNumber = body.sessionNumber ?? next.number;
   const titleText = body.title ?? next.title;
-  const path = `${campaign.folder_path}/Adventure Log/${slugify(titleText) || body.date}.md`;
+  const path = pathFor(titleText);
 
   // The caller's picks win over the template defaults.
   const sheet: Record<string, unknown> = { date: body.date, session_number: sessionNumber };

@@ -73,7 +73,7 @@ Key tables:
 | `group_members` | User ↔ group with role: `admin`, `editor`, `viewer`, plus the user's own worlds-rail `sort_order` (v54, NULL sorts last by name; written by `PUT /api/worlds/order`) |
 | `sessions` | HTTP-only session cookies + CSRF tokens |
 | `characters` | Derived index from note frontmatter — re-derived on every save |
-| `session_notes` | Session status (open → closed) and the pending Wrap-up proposal (`wrap_up_json`) |
+| `session_notes` | Session status (open → closed), the pending Wrap-up proposal (`wrap_up_json`), and `sort_order` (v57): a GM's dragged position in the Adventure Log, written by `POST /api/sessions/reorder` (`lib/sessions.ts#moveSessionBefore`); NULL sorts by title, numbers numerically. A move to another log clears it |
 | `character_suggestions` | Wrap-up Suggestions (story + inventory) held for a Character's Player until they accept or dismiss — never applied directly. Listed and resolved across every World the user belongs to (`/api/suggestions`, Home), so no current World is needed |
 | `import_jobs` | AI import pipeline state — `uploaded` → `orchestrating_assets` → `orchestrating_campaign` → `orchestrating_entities` → `orchestrating_quality` → `applied` on the live Smart Import path (can pause at `waiting_for_answer`); a resumed job returns to `ready` and is re-run through `/orchestrate`. `parsing` and `analysing` remain valid statuses but nothing sets them |
 | `assets` | Binary files (images etc.) deduplicated by content hash |
