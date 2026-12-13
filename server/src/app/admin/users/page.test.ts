@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { setupTestDb, teardownTestDb } from '@/lib/test-utils';
 
-const ADMIN_TOKEN = 'admin-token-for-users-page-test-0123456789';
+// The `%41` would turn into `A` if the cookie were decoded a second time.
+const ADMIN_TOKEN = 'admin%41token-for-users-page-test-0123456789';
 
 class RedirectSignal extends Error {
   constructor(readonly to: string) {
@@ -9,12 +10,14 @@ class RedirectSignal extends Error {
   }
 }
 
+// The value as Next's cookies() hands it over: already URI-decoded.
 let saCookie: string | undefined;
 
 mock.module('next/headers', () => ({
-  cookies: async () => ({
-    getAll: () => (saCookie === undefined ? [] : [{ name: '__sa', value: saCookie }]),
-  }),
+  cookies: async () => {
+    const all = saCookie === undefined ? [] : [{ name: '__sa', value: saCookie }];
+    return { get: (name: string) => all.find((c) => c.name === name), getAll: () => all };
+  },
 }));
 mock.module('next/navigation', () => ({
   redirect: (to: string) => {
@@ -49,8 +52,8 @@ describe('/admin/users', () => {
     await expect(AdminUsersPage()).rejects.toMatchObject({ to: '/admin/login' });
   });
 
-  it('renders for the real admin token', async () => {
-    saCookie = encodeURIComponent(ADMIN_TOKEN);
+  it('renders for the real admin token, even one containing %', async () => {
+    saCookie = ADMIN_TOKEN;
 
     expect(await AdminUsersPage()).toBeTruthy();
   });
