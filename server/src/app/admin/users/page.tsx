@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react';
+import { redirect } from 'next/navigation';
+import { hasSuperAdminCookie } from '@/lib/superadmin';
 import { listUsersInGroup, getUserStorageStats, DEFAULT_GROUP_ID, type UserWithRole, type UserStorageStats } from '@/lib/users';
 import { CreateUserForm } from '@/app/settings/users/CreateUserForm';
 import { RevokeButton } from '@/app/settings/users/RevokeButton';
@@ -8,7 +10,9 @@ import { RoleSelect } from '@/app/settings/users/RoleSelect';
 
 export const dynamic = 'force-dynamic';
 
-export default function AdminUsersPage(): ReactElement {
+export default async function AdminUsersPage(): Promise<ReactElement> {
+  // The middleware only checks that __sa is present; its value is checked here.
+  if (!(await hasSuperAdminCookie())) redirect('/admin/login');
   const users = listUsersInGroup(DEFAULT_GROUP_ID);
   const storageMap = new Map(getUserStorageStats().map((s) => [s.userId, s]));
 
